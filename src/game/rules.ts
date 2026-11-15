@@ -38,3 +38,15 @@ export function nextLaunchSlot(launchT: number, now: number, interval: number): 
 export function raidGap(start: number, shrink: number, n: number, min: number): number {
   return Math.max(min, start - shrink * n);
 }
+
+/** True when the straight line from (ax, ay) to (bx, by) passes through a circle that holds neither end.
+ *  Ground radar uses it: a mountain between the radar and a target casts a radar shadow. */
+export function segmentBlocked(ax: number, ay: number, bx: number, by: number, circles: { x: number; y: number; r: number }[]): boolean {
+  const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+  for (const c of circles) {
+    if (Math.hypot(ax - c.x, ay - c.y) < c.r || Math.hypot(bx - c.x, by - c.y) < c.r) continue;
+    const t = len2 === 0 ? 0 : clamp(((c.x - ax) * dx + (c.y - ay) * dy) / len2, 0, 1);
+    if (Math.hypot(ax + dx * t - c.x, ay + dy * t - c.y) < c.r) return true;
+  }
+  return false;
+}

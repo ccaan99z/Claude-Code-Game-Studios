@@ -1,0 +1,183 @@
+browser	/c/Program Files/Google/Chrome/Application/chrome.exe
+time	2026-11-15 16:03:30
+render	cheap
+ua	HeadlessChrome/157.0.0.0
+scene	0	title
+state	0	title	{"t":0,"score":0,"gained":"","cam":{"x":1360,"y":2975,"z":0.62},"pts":[{"id":"A1","name":"KARTAL ÜSSÜ","kind":"air","x":884,"y":3332,"ang":-0.3,"owner":"blue","poly":"[11 items]","maxhp":200,"hp":200,
+scene	1	play
+state	1	play	{"t":0,"score":0,"gained":"","cam":{"x":1360,"y":2975,"z":0.62},"pts":[{"id":"A1","name":"KARTAL ÜSSÜ","kind":"air","x":884,"y":3332,"ang":-0.3,"owner":"blue","poly":"[11 items]","maxhp":200,"hp":200,
+playinput	124	Digit4
+frame	3481	92027f0d
+frame	3482	f018308
+frame	3483	6a4e031c
+frame	3484	848e6e71
+frame	3485	109929eb
+frame	3486	79d31bfc
+frame	3487	1f52373c
+frame	3488	8fd09129
+frame	3489	97d60c04
+frame	3490	c9352b77
+frame	3491	7fa918ca
+frame	3492	a41c8d3c
+frame	3493	6e211c63
+frame	3494	67712197
+frame	3495	116c8e3e
+frame	3496	4453f965
+frame	3497	eff088a3
+frame	3498	832e63ca
+frame	3499	4a634fd8
+frame	3500	116e4ac9
+frame	3501	cafa5465
+frame	3502	68581dde
+frame	3503	c0fc5c63
+frame	3504	fefa55e6
+frame	3505	51e6aca9
+frame	3506	1bbc1816
+frame	3507	5bec97e7
+frame	3508	f4648be1
+frame	3509	d22b7fb7
+frame	3510	3aab1a08
+frame	3511	24eafc4b
+frame	3512	67a0e6d
+frame	3513	e71349d0
+frame	3514	c88af21c
+frame	3515	7c2619d9
+frame	3516	e5ab657b
+frame	3517	fbb59e8f
+frame	3518	18821ff8
+frame	3519	2284e894
+frame	3520	8f4e58ac
+frame	3521	e97dd2f6
+frame	3522	3b69a6d8
+frame	3523	2fdcae13
+frame	3524	1dcdbf30
+frame	3525	d01b353e
+frame	3526	45057f15
+frame	3527	53de0b29
+frame	3528	ee0e7d9f
+frame	3529	9960f90e
+frame	3530	32ca37f6
+frame	3531	6185fdac
+frame	3532	158908a0
+frame	3533	4b78bee8
+frame	3534	fb79b765
+frame	3535	845a8589
+frame	3536	f37f7c7c
+frame	3537	b0943fb7
+frame	3538	6e019bb
+frame	3539	4826d277
+frame	3540	83adb7ae
+frame	3541	9364b4a3
+frame	3542	ccdbaffe
+frame	3543	37c50501
+frame	3544	cd12a37f
+frame	3545	164eb702
+frame	3546	be9e7ecb
+frame	3547	6185b635
+frame	3548	3ffa58ab
+frame	3549	71530e0b
+frame	3550	8436a76e
+frame	3551	d9297558
+frame	3552	d967404
+frame	3553	f5925122
+frame	3554	71efc207
+frame	3555	64d1e7f5
+frame	3556	85464b8e
+frame	3557	8328bf62
+frame	3558	1990127
+frame	3559	5207bed3
+frame	3560	90010f5c
+frame	3561	626bf658
+frame	3562	1e24896c
+frame	3563	5f80ea66
+frame	3564	d97b27f0
+frame	3565	2bcfa103
+frame	3566	4e738e83
+frame	3567	ddc6eede
+frame	3568	c1d6f841
+frame	3569	fdf18e0f
+frame	3570	108055b6
+frame	3571	8f7b98ab
+frame	3572	9443b8a1
+frame	3573	735f39
+frame	3574	fc0e096f
+frame	3575	477b53c7
+frame	3576	9ed0ae9a
+frame	3577	6e4ff2b7
+frame	3578	14654f6b
+frame	3579	570b488d
+frame	3580	85164caf
+frame	3581	1ef28d30
+frame	3582	98cb576
+frame	3583	e9f11172
+frame	3584	f7a1a473
+frame	3585	8218d0d6
+frame	3586	4da2d77a
+frame	3587	e1027b11
+frame	3588	515be6ff
+frame	3589	f605cadd
+frame	3590	e12d8cd
+frame	3591	ec45249f
+frame	3592	dc2a9297
+frame	3593	3555b126
+frame	3594	aaee990
+frame	3595	212f73e3
+frame	3596	7f0193b1
+frame	3597	560aca59
+frame	3598	bfa002e4
+frame	3599	4bc25b0a
+frame	3600	76509c72
+state	3600	play	{"t":59.98,"score":0,"gained":"","cam":{"x":1360,"y":2975,"z":0.62},"pts":[{"id":"A1","name":"KARTAL ÜSSÜ","kind":"air","x":884,"y":3332,"ang":-0.3,"owner":"blue","poly":"[11 items]","maxhp":200,"hp":
+digits	log	17px "Segoe UI", Arial, sans-serif	tabular	0
+digits	log	bold 14px "Segoe UI", Arial, sans-serif	tabular	0
+digits	log	13px "Segoe UI", Arial, sans-serif	tabular	0
+digits	log	bold 12px "Segoe UI", Arial, sans-serif	tabular	0
+loop	log	none	no loop() step was marked
+first	log	none	no state.beat
+pressure	none	the game set no number state.margin in play
+steptime	3600	0.011	1.100
+frametime	60	13.2	40.1	60	5	0
+done	3600	play	stop	60.0	3397
+measured	1280x720
+text	play	canvas	221,613,469,640	41.3	2.51	inside	KARTAL ÜSSÜ
+text	play	canvas	719,361,944,381	41.3	2.32	inside	BATI RADAR
+text	play	canvas	1346,-17,1536,11	41.3	-	outside	ORTA PİST
+text	play	canvas	1742,-137,1794,-123	18.0	-	outside	KEŞİF +R
+text	play	canvas	20,17,319,34	19.5	14.22	inside	SÜRE 00:59   FİLO 8/8   NOKTA 3   DÜŞMAN 3
+text	play	canvas	20,49,140,59	18.0	9.95	inside	Sonraki baskın: 01:30
+text	play	canvas	1037,205,1092,218	19.5	8.50	inside	EMİRLER
+text	play	canvas	1037,228,1178,240	18.0	11.03	inside	Sağ tık zemin: git / devriye
+text	play	canvas	1037,245,1181,257	18.0	10.70	inside	Sağ tık düşman uçak: saldır
+text	play	canvas	1037,262,1154,274	18.0	11.09	inside	Sağ tık düşman nokta:
+text	play	canvas	1044,279,1242,291	18.0	10.99	inside	  bombardıman = bombala (ZAYIF yap)
+text	play	canvas	1044,296,1199,308	18.0	10.63	inside	  nakliye = birlik indir, ele geçir
+text	play	canvas	1037,313,1209,325	18.0	10.71	inside	Sağ tık dost havalimanı: in, ikmal
+text	play	canvas	1037,330,1257,342	18.0	11.52	inside	Dağ yer radarını gölgeler; +R: isabet artar
+text	play	canvas	1054,365,1091,374	18.0	12.96	inside	1 AVCI
+text	play	canvas	1123,365,1178,374	18.0	13.02	inside	2 BOMBA
+text	play	canvas	1207,363,1249,377	18.0	13.02	inside	3 KEŞİF
+text	play	canvas	1041,387,1102,398	18.0	12.96	inside	4 NAKLİYE
+text	play	canvas	1131,387,1169,398	18.0	13.13	inside	R DÖN
+text	play	canvas	1202,389,1255,398	18.0	13.15	inside	P DURAK
+text	play	canvas	1116,413,1186,425	18.0	13.13	inside	M SES: AÇIK
+text	play	canvas	52,650,89,659	18.0	13.29	inside	AVCI 1
+text	play	canvas	15,694,52,703	18.0	11.40	inside	HAZIR
+text	play	canvas	144,650,182,659	18.0	13.00	inside	AVCI 2
+text	play	canvas	107,694,144,703	18.0	9.98	inside	HAZIR
+text	play	canvas	236,650,274,659	18.0	12.62	inside	AVCI 3
+text	play	canvas	199,694,236,703	18.0	9.32	inside	HAZIR
+text	play	canvas	328,650,366,659	18.0	12.12	inside	AVCI 4
+text	play	canvas	291,694,328,703	18.0	10.06	inside	HAZIR
+text	play	canvas	403,650,457,659	18.0	11.63	inside	BOMBA 1
+text	play	canvas	383,694,420,703	18.0	8.68	inside	HAZIR
+text	play	canvas	495,650,550,659	18.0	11.63	inside	BOMBA 2
+text	play	canvas	475,694,512,703	18.0	9.63	inside	HAZIR
+text	play	canvas	601,648,641,662	18.0	11.63	inside	KEŞİF 1
+text	play	canvas	567,694,604,703	18.0	9.01	inside	HAZIR
+text	play	canvas	674,648,733,659	18.0	12.91	inside	NAKLİYE 1
+text	play	canvas	659,694,696,703	18.0	9.19	inside	HAZIR
+text	play	canvas	682,672,733,680	15.0	12.44	inside	birlik: dolu
+text	play	canvas	425,616,855,630	19.5	11.45	inside	Keşif radar menzilini genişletir: kuzeye uçur, kırmızı nokta
+screen	3600	play	8261cb56	drawn
+uncaught	0
+shot	/c/Users/Can/OneDrive/Desktop/claude denemeler/oyun/Claude-Code-Game-Studios/.claude/worktrees/frosty-fermat-3b7e5f/production/qa/evidence/grow-gok-komuta/story.png	674789

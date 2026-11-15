@@ -5,7 +5,7 @@ import { params, clock, install, seedFrom } from './hook';
 import { W, H, FONT, PIXEL, canvas, ctx, clear, text } from './screen';
 import { down, hit, pressed } from './input';
 import { isMuted, setMuted, tone, startAudio } from './audio';
-import { rng, setSeed, clamp, dist, angDiff, fmtTime, isSoftened, hitChance, nextLaunchSlot, raidGap } from './game/rules';
+import { rng, setSeed, clamp, dist, angDiff, fmtTime, isSoftened, hitChance, nextLaunchSlot, raidGap, segmentBlocked } from './game/rules';
 import type { Loose } from './game/types';
 
 const STEP = 1 / 60;
@@ -19,8 +19,8 @@ const CHEAP = params.get('render') === 'cheap';
 const events: Loose[] = [];
 
 // ---- The game: constants and helpers ------------------------------------------------------
-const MS = 1.4; // map scale: airfields sit further apart than in the first build
-const WW = 3200 * MS, WH = 2400 * MS, TILT = 0.766; // world size; sin(50 deg): the camera's squash of the ground
+const MS = 1.7; // map scale: airfields sit further apart (1 in the first build, 1.4 before this)
+const WW = 3200 * MS, WH = 2400 * MS, TILT = 0.93; // world size; sin(68 deg): the camera's squash of the ground (0.766 was 50 deg; 1 would be straight down)
 const COL = { blue: '#37c9e6', blueD: '#12566f', red: '#ef4b4b', redD: '#6b1517', neu: '#aab0b9', neuD: '#4a4f58' };
 const TYPES = ['fighter', 'bomber', 'scout', 'transport'];
 const TNAME: Loose = { fighter: 'AVCI', bomber: 'BOMBARDIMAN', scout: 'KEŞİF', transport: 'NAKLİYE' };
@@ -37,6 +37,18 @@ const POINT_DEFS = [
   { id: 'A4', name: 'KIZIL ÜS', kind: 'air', x: 2700, y: 520, ang: -0.2, owner: 'red' },
 ];
 for (const d of POINT_DEFS) { d.x = Math.round(d.x * MS); d.y = Math.round(d.y * MS); }
+
+// Mountains cast radar shadows on ground radar (radar sites and airfields); aircraft fly over them, so a
+// scout sees past a ridge. Hills are only scenery. Both in the map's base units, scaled like the points.
+const MOUNTAINS = [
+  { x: 1300, y: 1500, r: 140 }, { x: 2050, y: 1250, r: 150 }, { x: 2250, y: 600, r: 160 }, { x: 800, y: 900, r: 150 },
+  { x: 2800, y: 1650, r: 170 }, { x: 1500, y: 2050, r: 160 }, { x: 1200, y: 350, r: 140 }, { x: 2900, y: 1000, r: 120 },
+].map(m => ({ x: m.x * MS, y: m.y * MS, r: m.r * MS }));
+const HILLS = [
+  { x: 600, y: 1300, r: 90 }, { x: 1450, y: 800, r: 80 }, { x: 1900, y: 1650, r: 100 }, { x: 2500, y: 900, r: 85 },
+  { x: 3000, y: 1350, r: 90 }, { x: 400, y: 600, r: 100 }, { x: 1000, y: 2200, r: 85 }, { x: 2300, y: 2000, r: 95 },
+  { x: 1750, y: 300, r: 70 }, { x: 2650, y: 2150, r: 80 }, { x: 700, y: 1750, r: 70 }, { x: 1900, y: 1000, r: 65 },
+].map(m => ({ x: m.x * MS, y: m.y * MS, r: m.r * MS }));
 
 // ---- Silhouettes (nose to +x; half outlines mirrored) ---------------------------------------
 const HALF: Loose = {
@@ -133,6 +145,21 @@ function buildTerrain() {
       g.fillStyle = r() < 0.6 ? '#a9503c' : '#7a5a46'; g.beginPath(); g.moveTo(hx - 2, hy + d * 0.5); g.lineTo(hx + w / 2, hy - 5); g.lineTo(hx + w + 2, hy + d * 0.5); g.closePath(); g.fill();
     }
   }
+  // hills and mountains, drawn last so they stand on the fields: a ground shadow, a dark base, a lit left face,
+  // a darker right face (light from the upper left) and, on mountains, a snow cap.
+  const relief = (m: { x: number; y: number; r: number }, tall: number, snow: boolean) => {
+    const px = m.x, py = m.y - m.r * tall, rr = m.r;
+    g.fillStyle = 'rgba(20,25,10,0.28)'; g.beginPath(); g.ellipse(m.x + rr * 0.18, m.y + rr * 0.12, rr * 1.05, rr * 0.62, 0, 0, 6.28); g.fill();
+    const j = (a: number) => 1 + (r() - 0.5) * 0.18 + 0 * a;
+    const L = [m.x - rr * j(0), m.y + rr * 0.1 * j(1)], R = [m.x + rr * j(2), m.y + rr * 0.1 * j(3)], B = [m.x + rr * 0.1 * j(4), m.y + rr * 0.5 * j(5)];
+    g.fillStyle = snow ? '#6b6252' : '#6d8a4f'; g.beginPath(); g.moveTo(L[0], L[1]); g.lineTo(B[0], B[1]); g.lineTo(R[0], R[1]); g.lineTo(px, py); g.closePath(); g.fill();
+    g.fillStyle = snow ? '#b8ab94' : '#8fae63'; g.beginPath(); g.moveTo(L[0], L[1]); g.lineTo(B[0], B[1]); g.lineTo(px, py); g.closePath(); g.fill();
+    g.fillStyle = snow ? '#8a7f6a' : '#5f7d44'; g.beginPath(); g.moveTo(R[0], R[1]); g.lineTo(B[0], B[1]); g.lineTo(px, py); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(40,30,15,0.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(px, py); g.lineTo(B[0], B[1]); g.moveTo(px, py); g.lineTo(m.x - rr * 0.45, m.y + rr * 0.3); g.moveTo(px, py); g.lineTo(m.x + rr * 0.5, m.y + rr * 0.3); g.stroke();
+    if (snow) { g.fillStyle = '#f0f3f6'; g.beginPath(); g.moveTo(px, py); g.lineTo(px - rr * 0.22, py + rr * 0.3); g.lineTo(px - rr * 0.06, py + rr * 0.24); g.lineTo(px + rr * 0.08, py + rr * 0.34); g.lineTo(px + rr * 0.22, py + rr * 0.28); g.closePath(); g.fill(); }
+  };
+  for (const h of HILLS) relief(h, 0.35, false);
+  for (const m of MOUNTAINS) relief(m, 0.95, true);
   terr = c;
 }
 
@@ -187,10 +214,10 @@ function say(msg: Loose, t = 5, col = '#ffe27a') { state.alert = { text: msg, t,
 // ---- Visibility ---------------------------------------------------------------------------
 function computeVision() {
   const S = state, srcs: Loose = [];
-  for (const pt of S.pts) if (pt.owner === 'blue' && pt.hp > 0) srcs.push({ x: pt.x, y: pt.y, r: pt.kind === 'air' ? tune.radarRangeAirfield : tune.radarRangeSite, ring: true });
+  for (const pt of S.pts) if (pt.owner === 'blue' && pt.hp > 0) srcs.push({ x: pt.x, y: pt.y, r: pt.kind === 'air' ? tune.radarRangeAirfield : tune.radarRangeSite, ring: true, ground: true });
   for (const p of S.planes) if (!p.dead && p.side === 'blue' && p.alt > 0.5) srcs.push({ x: p.x, y: p.y, r: p.type === 'scout' ? tune.radarRangeScout : tune.sightRange, ring: p.type === 'scout' });
   S.srcs = srcs;
-  const see = (x: Loose, y: Loose) => { for (const s of srcs) if ((x - s.x) ** 2 + (y - s.y) ** 2 <= s.r * s.r) return true; return false; };
+  const see = (x: Loose, y: Loose) => { for (const s of srcs) if ((x - s.x) ** 2 + (y - s.y) ** 2 <= s.r * s.r && !(s.ground && segmentBlocked(s.x, s.y, x, y, MOUNTAINS))) return true; return false; };
   for (const p of S.planes) if (p.side === 'red') p.vis = !p.dead && see(p.x, p.y) && p.alt > 0.3 || (!p.dead && p.alt <= 0.3 && see(p.x, p.y));
   for (const pt of S.pts) {
     pt.vis = pt.owner === 'blue' || see(pt.x, pt.y);
@@ -611,7 +638,7 @@ function drawPoints(S: Loose) {
     ctx.restore();
     const px = sxOf(pt.x), py = syOf(pt.y);
     if (px < -400 || px > W + 400 || py < -300 || py > H + 300) continue;
-    drawPointArt(pt, px, py, cam.z, pt.seen ? owner : null, pt.destroyed && pt.seen, S.t);
+    drawPointArt(pt, px, py, cam.z * tune.pointScale, pt.seen ? owner : null, pt.destroyed && pt.seen, S.t);
     // flattened name on the ground
     ctx.save(); ctx.translate(px, py + 215 * cam.z * TILT); ctx.scale(cam.z, cam.z * TILT);
     ctx.font = `bold 62px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -721,7 +748,7 @@ function drawHUD(S: Loose) {
   // right control panel
   const rx = W - 253, ry = 200; panel(rx, ry, 246, 238, 0.78);
   text('EMİRLER', rx + 10, ry + 14, 13, '#7fd8f2', 'left', true);
-  const lines = ['Sağ tık zemin: git / devriye', 'Sağ tık düşman uçak: saldır', 'Sağ tık düşman nokta:', '  bombardıman = bombala (ZAYIF yap)', '  nakliye = birlik indir, ele geçir', 'Sağ tık dost havalimanı: in, ikmal', 'Radar sitesi menzili (+R): füze isabeti artar'];
+  const lines = ['Sağ tık zemin: git / devriye', 'Sağ tık düşman uçak: saldır', 'Sağ tık düşman nokta:', '  bombardıman = bombala (ZAYIF yap)', '  nakliye = birlik indir, ele geçir', 'Sağ tık dost havalimanı: in, ikmal', 'Dağ yer radarını gölgeler; +R: isabet artar'];
   lines.forEach((l, i) => text(l, rx + 10, ry + 34 + i * 17, 12, '#cfe6f2', 'left'));
   const by = ry + 160;
   button(rx + 8, by, 74, 20, '1 AVCI', 'sel1'); button(rx + 86, by, 74, 20, '2 BOMBA', 'sel2'); button(rx + 164, by, 74, 20, '3 KEŞİF', 'sel3');
@@ -836,7 +863,7 @@ const scenes: Loose = {
       CONTROLS.forEach((c, i) => text(c, W / 2, 330 + i * 34, 17, '#d8ecf6'));
       text('Amaç: kırmızı havalimanlarını ve radar sitesini yok et veya nakliyeyle ele geçir. İlk baskın yaklaşık 2:30\'da gelir.', W / 2, 460, 17, '#ffe27a');
       text('Cephanesi biten uçak en yakın dost havalimanına kendiliğinden döner, iner ve yeniler.', W / 2, 492, 17, '#ffe27a');
-      text('Avcıda 2 füze var, her uçakta yakın mesafe top. Radar sitesi menzilindeki avcı +R alır: füze isabeti artar.', W / 2, 524, 17, '#ffe27a');
+      text('Avcıda 2 füze, her uçakta top. Radar menzilindeki avcı +R alır. Dağlar yer radarını gölgeler, keşif uçağı aşar.', W / 2, 524, 17, '#ffe27a');
       text('Enter veya tıkla: BAŞLA', W / 2, H - 100, 30, '#fff', 'center', true);
     },
   },

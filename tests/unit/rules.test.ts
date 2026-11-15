@@ -1,7 +1,7 @@
 // Vitest: the rules in src/game/, run in Node with no browser.
 import { describe, expect, it } from 'vitest';
 import config from '../../data/config.json';
-import { hitChance, isSoftened, nextLaunchSlot, raidGap, rng, setSeed } from '../../src/game/rules';
+import { hitChance, isSoftened, nextLaunchSlot, raidGap, rng, segmentBlocked, setSeed } from '../../src/game/rules';
 
 const v = (k: keyof typeof config) => (config[k] as { value: number }).value;
 
@@ -50,5 +50,18 @@ describe('raidGap', () => {
     expect(g(0)).toBe(v('raidInterval'));
     expect(g(1)).toBe(v('raidInterval') - v('raidShrink'));
     expect(g(99)).toBe(v('raidMinInterval'));
+  });
+});
+
+describe('segmentBlocked', () => {
+  const ridge = [{ x: 100, y: 0, r: 30 }];
+  it('blocks a line that passes through a mountain', () => {
+    expect(segmentBlocked(0, 0, 200, 0, ridge)).toBe(true);
+  });
+  it('lets a line pass beside the mountain', () => {
+    expect(segmentBlocked(0, 100, 200, 100, ridge)).toBe(false);
+  });
+  it('does not block when an end of the line is inside the mountain', () => {
+    expect(segmentBlocked(0, 0, 110, 0, ridge)).toBe(false);
   });
 });
