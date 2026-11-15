@@ -247,7 +247,7 @@ function reset() {
     for (const type of TYPES) for (let i = 0; i < counts[type]; i++) {
       const sp = slotPos(home, slot);
       const p = { id: id++, side, type, x: sp.x, y: sp.y, h: home.ang, v: 0, alt: 0, mode: 'parked', pt: home, slot: slot++, ammo: 0, hp: 0, cd: 0, bcd: 0, tx: 0, ty: 0, target: null, tpt: null, arrived: false, lostT: 0, rearm: 0, dead: false, vis: side === 'blue', raid: false, station: 0, idx: 0, noBase: false, num: 0, troops: true, wait: 0, pending: null };
-      p.hp = tp(p, 'Hp'); p.ammo = type === 'fighter' ? tune.fighterAmmo : type === 'bomber' ? tune.bomberAmmo : 0;
+      p.hp = tp(p, 'Hp'); p.ammo = type === 'bomber' ? tune.bomberAmmo : 0; p.msl = type === 'fighter' ? tune.missilesPerPlane : 0;
       planes.push(p);
     }
   }
@@ -344,7 +344,7 @@ function issueCommand(px, py) {
     for (const e of S.planes) if (!e.dead && e.side === 'red' && e.vis && e.alt > 0.3) { const d = Math.hypot(sxOf(e.x) - px, syOf(e.y) - liftPx(e) - py); if (d < bd) { bd = d; best = e; } }
     if (best) {
       let n = 0;
-      for (const p of ord) { if (p.type === 'fighter' && p.ammo > 0) orderAttackAir(p, best); else orderMove(p, best.x, best.y, n++); }
+      for (const p of ord) { if (p.type === 'fighter' && p.msl > 0) orderAttackAir(p, best); else orderMove(p, best.x, best.y, n++); }
       S.flags.ordered = true; tone(520, 0.08, 'square', 0.15); return;
     }
   }
@@ -372,9 +372,11 @@ function hurt(p, d) {
     events.push({ type: 'down', side: p.side });
   }
 }
+// A plane inside the range of its own side's radar site locks missiles better (+tune.radarLockBonus hit chance).
+function radarSupport(p) { return state.pts.some(q => q.owner === p.side && q.kind === 'radar' && q.hp > 0 && Math.hypot(q.x - p.x, q.y - p.y) < tune.radarRangeSite); }
 function fireMissile(p, e) {
-  p.ammo--; p.cd = tune.fireCooldown;
-  state.missiles.push({ x: p.x, y: p.y, h: p.h, tgt: e, side: p.side, life: tune.missileLife, hit: rng() < tune.missileHitChance, from: p.type });
+  p.msl--; p.cd = tune.fireCooldown;
+  state.missiles.push({ x: p.x, y: p.y, h: p.h, tgt: e, side: p.side, life: tune.missileLife, hit: rng() < tune.missileHitChance + (radarSupport(p) ? tune.radarLockBonus : 0), from: p.type });
   tone(900, 0.1, 'sawtooth', 0.08, -500);
 }
 function pickAutoTarget(p) {
@@ -428,13 +430,13 @@ function updatePlane(p, dt) {
     }
     if (p.mode === 'rearm') {
       p.hp = Math.min(tp(p, 'Hp'), p.hp + tune.healRate * dt); p.rearm -= dt;
-      if (p.rearm <= 0) { p.ammo = p.type === 'fighter' ? tune.fighterAmmo : p.type === 'bomber' ? tune.bomberAmmo : 0; p.hp = Math.min(tp(p, 'Hp'), p.hp + 1); if (p.type === 'transport') p.troops = true; p.mode = 'parked'; if (p.side === 'blue') tone(700, 0.12, 'sine', 0.15); }
+      if (p.rearm <= 0) { p.ammo = p.type === 'bomber' ? tune.bomberAmmo : 0; p.msl = p.type === 'fighter' ? tune.missilesPerPlane : 0; p.hp = Math.min(tp(p, 'Hp'), p.hp + 1); if (p.type === 'transport') p.troops = true; p.mode = 'parked'; if (p.side === 'blue') tone(700, 0.12, 'sine', 0.15); }
     } else p.hp = Math.min(tp(p, 'Hp'), p.hp + tune.healRate * dt);
     return;
   }
   p.alt = Math.min(1, p.alt + dt * 0.8);
   if (p.noBase) { p.noBaseT = (p.noBaseT || 0) - dt; if (p.noBaseT <= 0) { p.noBaseT = 1; const b = nearestAirfield(p.side, p.x, p.y); if (b) orderRtb(p, b); } }
-  if ((p.type !== 'scout' && p.type !== 'transport') && p.ammo <= 0 && p.mode !== 'rtb' && !p.noBase) { orderRtb(p); if (p.side === 'blue' && p.mode === 'rtb') say(`${TNAME[p.type]} ${p.num}: cephane bitti, üsse dönüyor.`, 3, '#ffe27a'); }
+  if (((p.type === 'fighter' && p.msl <= 0) || (p.type === 'bomber' && p.ammo <= 0)) && p.mode !== 'rtb' && !p.noBase) { orderRtb(p); if (p.side === 'blue' && p.mode === 'rtb') say(`${TNAME[p.type]} ${p.num}: cephane bitti, üsse dönüyor.`, 3, '#ffe27a'); }
   let ax = p.x + Math.cos(p.h) * 100, ay = p.y + Math.sin(p.h) * 100;
   if (p.mode === 'move') {
     const d = Math.hypot(p.tx - p.x, p.ty - p.y), R = 70;
@@ -475,15 +477,23 @@ function updatePlane(p, dt) {
       if (Math.hypot(pt.x - p.x, pt.y - p.y) < 55) { // land: take a free parking slot
         const used = new Set(S.planes.filter(q => !q.dead && q !== p && q.pt === pt && (q.mode === 'parked' || q.mode === 'rearm' || q.mode === 'queued')).map(q => q.slot));
         let sl = 0; while (used.has(sl)) sl++;
-        const sp = slotPos(pt, sl); p.x = sp.x; p.y = sp.y; p.h = pt.ang; p.slot = sl; p.mode = 'rearm'; p.rearm = tune.rearmTime; p.v = 0; p.ammo = p.ammo; p.arrived = false;
+        const sp = slotPos(pt, sl); p.x = sp.x; p.y = sp.y; p.h = pt.ang; p.slot = sl; p.mode = 'rearm'; p.rearm = tune.rearmTime; p.v = 0; p.arrived = false;
         if (p.side === 'blue') tone(330, 0.15, 'sine', 0.15);
         return;
       }
     }
   }
   steer(p, ax, ay, dt);
-  // fighters fire at will along their nose
-  if (p.type === 'fighter' && p.ammo > 0 && p.cd <= 0) {
+  // forward cannon on every plane: short-range strafing, unlimited rounds
+  const gdps = { fighter: tune.gunDpsFighter, bomber: tune.gunDpsBomber, scout: tune.gunDpsScout, transport: tune.gunDpsTransport }[p.type];
+  for (const e of S.planes) {
+    if (e.dead || e.side === p.side || e.alt < 0.5 || (p.side === 'blue' && !e.vis)) continue;
+    if (dist(p, e) < tune.gunRange && Math.abs(angDiff(p.h, Math.atan2(e.y - p.y, e.x - p.x))) < tune.gunArc) {
+      hurt(e, gdps * dt); if (rng() < 0.3) S.fx.push({ x: p.x, y: p.y, x2: e.x, y2: e.y, t: 0, life: 0.1, kind: 'tracer' });
+    }
+  }
+  // every plane fires its missiles at will along its nose
+  if (p.msl > 0 && p.cd <= 0) {
     const e = p.mode === 'attackAir' && p.target && dist(p, p.target) < tune.fireRange && Math.abs(angDiff(p.h, Math.atan2(p.target.y - p.y, p.target.x - p.x))) < tune.fireArc ? p.target : pickAutoTarget(p);
     if (e) fireMissile(p, e);
   }
@@ -495,7 +505,7 @@ function updatePlane(p, dt) {
 function orderMoveHere(p) { p.mode = 'move'; p.tx = p.x + Math.cos(p.h) * 80; p.ty = p.y + Math.sin(p.h) * 80; p.arrived = false; p.target = null; p.tpt = null; }
 function afterKill(p) {
   const t = state.raid.target;
-  if (p.raid && t && t.owner === 'blue' && p.ammo > 0) { p.mode = 'move'; p.tx = t.x; p.ty = t.y; p.arrived = false; } else orderRtb(p);
+  if (p.raid && t && t.owner === 'blue' && p.msl > 0) { p.mode = 'move'; p.tx = t.x; p.ty = t.y; p.arrived = false; } else orderRtb(p);
 }
 
 function updateMissiles(dt) {
@@ -569,7 +579,7 @@ function updateEnemy(dt) {
   const reds = S.planes.filter(p => !p.dead && p.side === 'red');
   const redPts = S.pts.filter(p => p.owner === 'red' && p.hp > 0);
   for (const p of reds) {
-    if (p.type === 'fighter' && p.ammo > 0) {
+    if (p.type === 'fighter' && p.msl > 0) {
       if (p.mode === 'parked') { // scramble
         let tg = null, bd = 1e9;
         for (const b of blues) for (const q of redPts) { const d = dist(b, q); if (d < tune.scrambleRange && d < bd) { bd = d; tg = b; } }
@@ -723,7 +733,7 @@ function drawPlanes(S) {
   }
   for (const p of list) { // tags
     if (p.mode === 'parked' || p.mode === 'rearm' || p.mode === 'queued') continue;
-    const [x, y] = planeScreen(p), lab = p.side === 'blue' ? `${TNAME[p.type]} ${p.num}` : `${TNAME[p.type]}`;
+    const [x, y] = planeScreen(p), lab = (p.side === 'blue' ? `${TNAME[p.type]} ${p.num}` : `${TNAME[p.type]}`) + (radarSupport(p) ? ' +R' : '');
     ctx.font = `bold 12px ${FONT}`; const w = ctx.measureText(lab).width + 10;
     ctx.fillStyle = p.side === 'blue' ? 'rgba(12,70,95,0.78)' : 'rgba(110,20,22,0.82)'; ctx.fillRect(x - w / 2, y - 38, w, 16);
     ctx.strokeStyle = sideCol(p.side); ctx.lineWidth = 1; ctx.strokeRect(x - w / 2 + 0.5, y - 37.5, w - 1, 15);
@@ -792,7 +802,7 @@ function drawHUD(S) {
   // right control panel
   const rx = W - 253, ry = 200; panel(rx, ry, 246, 238, 0.78);
   text('EMİRLER', rx + 10, ry + 14, 13, '#7fd8f2', 'left', true);
-  const lines = ['Sağ tık zemin: git / devriye', 'Sağ tık düşman uçak: saldır', 'Sağ tık düşman nokta:', '  bombardıman = bombala (ZAYIF yap)', '  nakliye = birlik indir, ele geçir', 'Sağ tık dost havalimanı: in, ikmal', 'Uçaklar pistten sırayla kalkar'];
+  const lines = ['Sağ tık zemin: git / devriye', 'Sağ tık düşman uçak: saldır', 'Sağ tık düşman nokta:', '  bombardıman = bombala (ZAYIF yap)', '  nakliye = birlik indir, ele geçir', 'Sağ tık dost havalimanı: in, ikmal', 'Radar sitesi menzili (+R): füze isabeti artar'];
   lines.forEach((l, i) => text(l, rx + 10, ry + 34 + i * 17, 12, '#cfe6f2', 'left'));
   const by = ry + 160;
   button(rx + 8, by, 74, 20, '1 AVCI', 'sel1'); button(rx + 86, by, 74, 20, '2 BOMBA', 'sel2'); button(rx + 164, by, 74, 20, '3 KEŞİF', 'sel3');
@@ -808,10 +818,10 @@ function drawHUD(S) {
     text(`${TNAME[p.type]} ${p.num}`.replace('BOMBARDIMAN', 'BOMBA'), x + 80, y + 10, 12, '#e8f6ff', 'right', true);
     text(statusOf(p), x + 5, y + 54, 11.5, p.dead ? '#ff8a8a' : p.mode === 'rtb' ? '#ffe27a' : p.mode === 'rearm' ? '#9dffb0' : '#b8d8e8', 'left', true);
     if (!p.dead) {
-      const maxA = p.type === 'fighter' ? tune.fighterAmmo : p.type === 'bomber' ? tune.bomberAmmo : 0;
-      if (maxA) { const pw = Math.min(8, 56 / maxA - 1); for (let a = 0; a < maxA; a++) { ctx.fillStyle = a < p.ammo ? (p.ammo <= 2 ? '#ff9a50' : '#d6ff6a') : 'rgba(255,255,255,0.15)'; ctx.fillRect(x + 28 + a * (pw + 1.5), y + 20, pw, 6); } }
-      else if (p.type === 'transport') text(p.troops ? 'birlik: dolu' : 'birlik: boş', x + 28, y + 26, 11, p.troops ? '#d6ff6a' : '#ffb070', 'left');
-      else text('silahsız', x + 28, y + 26, 11, '#9fb6c4', 'left');
+      const pips = (n, max, yy, col) => { const pw = Math.min(8, 56 / max - 1); for (let a = 0; a < max; a++) { ctx.fillStyle = a < n ? col : 'rgba(255,255,255,0.15)'; ctx.fillRect(x + 28 + a * (pw + 1.5), yy, pw, 5); } };
+      if (p.type === 'fighter') pips(p.msl, tune.missilesPerPlane, y + 17, p.msl <= 0 ? '#ff9a50' : '#d6ff6a'); // missiles: fighters only
+      if (p.type === 'bomber') pips(p.ammo, tune.bomberAmmo, y + 25, p.ammo <= 1 ? '#ff9a50' : '#ffd060'); // bombs
+      else if (p.type === 'transport') text(p.troops ? 'birlik: dolu' : 'birlik: boş', x + 28, y + 31, 11, p.troops ? '#d6ff6a' : '#ffb070', 'left');
       const hm = tp(p, 'Hp'); ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(x + 5, y + 40, w - 10, 5); ctx.fillStyle = p.hp / hm > 0.5 ? '#6fe08a' : p.hp / hm > 0.25 ? '#ffd060' : '#ff6b5a'; ctx.fillRect(x + 5, y + 40, (w - 10) * clamp(p.hp / hm, 0, 1), 5);
     }
     ui.cards.push({ x, y, w, h, id: p.id, dead: p.dead });
@@ -907,6 +917,7 @@ const scenes = {
       CONTROLS.forEach((c, i) => text(c, W / 2, 330 + i * 34, 17, '#d8ecf6'));
       text('Amaç: kırmızı havalimanlarını ve radar sitesini yok et veya nakliyeyle ele geçir. İlk baskın yaklaşık 2:30\'da gelir.', W / 2, 460, 17, '#ffe27a');
       text('Cephanesi biten uçak en yakın dost havalimanına kendiliğinden döner, iner ve yeniler.', W / 2, 492, 17, '#ffe27a');
+      text('Avcıda 2 füze var, her uçakta yakın mesafe top. Radar sitesi menzilindeki avcı +R alır: füze isabeti artar.', W / 2, 524, 17, '#ffe27a');
       text('Enter veya tıkla: BAŞLA', W / 2, H - 100, 30, '#fff', 'center', true);
     },
   },

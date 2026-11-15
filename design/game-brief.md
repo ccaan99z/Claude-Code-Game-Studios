@@ -13,6 +13,8 @@ After play: Aslında güzel ama bölge ele geçirmek pek şu an mantıklı gelme
 After play: Ayrıca havalimanları arasındaki boşluklar da daha fazla olsun. Uçakların uçuş süresi daha uzun olsun.
 After play: (ele geçirme için seçtiği yol) Kara birliği bırak.
 After play: Sahip olduğumuz uçak sayısını azaltalım.oyun daha taktiksel olmalı
+After play: En kötü kısmı aslında radar alanının nasıl ele geçirileceği hakkında pek bir bilgim yoktu. Ve pek bir işe yaramıyor gibi gözüküyordu. Bu radar alanlarına ekstra bir şey ekleyebiliriz. Ve uçakların bence menzili daha hızlı olmalı. Füze atabilmeli uçaklar. Her uçağın 2 tane füzesi ve taramalı silah olsa kısa mesafe daha iyi olabilir.
+After play: Yapısal olarak füze taşıması imkansız olan uçakların keşif, bombardıman veya nakliye füze taşımaması gerekir.
 
 **Pitch:** Sabit bir filoyla, radar ağını ve havalimanlarını ele geçirerek rakibin hava üssünü çökerten taktik hava komuta oyunu.
 
@@ -49,10 +51,10 @@ Harita açılır, mavi ana havalimanında filon park halinde, mini harita köşe
 
 ## Features
 - [x] Uzak, eğik kamera ile tek harita, kaydırma, yakınlaştırma, mini harita
-- [x] 4 uçak tipi (avcı, bombardıman, keşif, nakliye), her biri ayrı rol ve silüetle; mavi sabit filo 4 avcı, 2 bombardıman, 1 keşif, 1 nakliye (8 uçak), kırmızı 4/2/1 nakliyesiz; avcı 6 füze, bombardıman 4 bomba, ikmal 10 sn *(guessed)*
-- [x] Emir ver: git, saldır, in ve yenile; cephane sınırlı, bitince uçak havalimanına otomatik döner *(guessed: avcı 8 füze, bombardıman 4 bomba; keşif silahsız)*
+- [x] 4 uçak tipi (avcı, bombardıman, keşif, nakliye), her biri ayrı rol ve silüetle; mavi sabit filo 4 avcı, 2 bombardıman, 1 keşif, 1 nakliye (8 uçak), kırmızı 4/2/1 nakliyesiz; avcı 2 füze (diğer uçaklar füzesiz) + her uçakta yakın mesafe top, bombardıman 4 bomba, ikmal 10 sn *(guessed)*
+- [x] Emir ver: git, saldır, in ve yenile; avcıda 2 füze (bombardıman, keşif, nakliye füzesiz), her uçakta yakın mesafe top, füze bitince (avcı) veya bomba bitince (bombardıman) uçak havalimanına otomatik döner *(guessed)*
 - [x] 4 havalimanı + 2 radar sitesi, aralarında daha büyük mesafe; bombardıman noktayı ZAYIF seviyeye indirir, nakliye birlik indirip ele geçirir; kırmızı noktalar yok da edilebilir (nakliye kalmadıysa) *(guessed)*
-- [x] Radar menzili: yalnızca radarın veya keşfin kapsadığı yerdeki düşmanı görürsün
+- [x] Radar menzili: yalnızca radarın veya keşfin kapsadığı yerdeki düşmanı görürsün; radar sitesi menzilindeki uçak (+R) füzede daha isabetli olur, kırmızı radarı alınca kırmızı bu desteği kaybeder *(guessed)*
 - [x] Rakip üssü zamanlayıcıyla artan baskınlar gönderir, uyarı ve mini harita ping'i ile
 - [x] Kazan/kaybet ekranı ve yeniden başla
 
@@ -61,6 +63,7 @@ Harita açılır, mavi ana havalimanında filon park halinde, mini harita köşe
 - radar menzili · in the slice
 - havalimanı ele geçirme / yok etme · in the slice
 - rakip baskınları (zamanlayıcı) · in the slice
+- füze ve yakın mesafe top, radar desteği (+R) · in the slice *(guessed)*
 - cephane ve havalimanında yenileme · in the slice
 - nakliye ve birlik indirme (ele geçirme) · in the slice
 - pistten sırayla kalkış · in the slice
@@ -68,7 +71,8 @@ Harita açılır, mavi ana havalimanında filon park halinde, mini harita köşe
 - üretim / ekonomi · later
 
 ## Keep
--
+- haritanın büyümesi, havalimanları arasındaki mesafe *(you said)* · pins: (haritanın ölçeği kodda, config.js’te yok)
+- oyunun daha taktiksel olması, az sayıda uçak *(you said)* · pins: fleetFighters 4, fleetBombers 2, fleetScouts 1, fleetTransports 1
 
 ## Avoid
 - WARNO ve Command & Conquer'ın adları, sanatı, birimleri ve arayüzü (esinlenme var, kopya yok).
@@ -80,6 +84,7 @@ Harita açılır, mavi ana havalimanında filon park halinde, mini harita köşe
 - gelişmiş rakip yapay zekâ (izler, uyum sağlar): not tested yet: ask for it after play and the AI will try it untested
 - üretim ve ekonomi: change it after play *(guessed)*
 - çevrimiçi oynama: needs a server: not built yet
+- pistlerde iniş ve kalkış yönü; uçaklar inişten kalkış yönüne pistin tamamını kullanır (gerçek oyun için, prototip için değil) *(you said)*: grow it
 
 ## Build order
 1. Dilim: tek harita, 3 uçak tipi, 4 havalimanı + 2 radar sitesi, radar görüşü, cephane ve yenileme, zamanlayıcılı baskınlar, kazan/kaybet. Kazanmak: rakibin tüm noktaları. Kaybetmek: filo veya tüm noktalar gider.

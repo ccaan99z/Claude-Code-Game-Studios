@@ -15,22 +15,21 @@ window.CONFIG = {
   fleetTransports: { value: 1, min: 0, max: 4, step: 1 },     // blue only: carry troops that take a softened point
 
   // --- fighter (avcı) ---
-  fighterSpeed: { value: 110, min: 80, max: 300, step: 5 },   // units/s
+  fighterSpeed: { value: 150, min: 80, max: 300, step: 5 },   // units/s
   fighterTurn: { value: 2.6, min: 0.8, max: 5, step: 0.1 },    // rad/s
   fighterHp: { value: 4, min: 1, max: 12, step: 0.5 },
-  fighterAmmo: { value: 6, min: 1, max: 20, step: 1 },         // missiles
   // --- bomber (bombardıman) ---
-  bomberSpeed: { value: 70, min: 50, max: 220, step: 5 },
+  bomberSpeed: { value: 95, min: 50, max: 220, step: 5 },
   bomberTurn: { value: 1.3, min: 0.5, max: 3, step: 0.1 },
   bomberHp: { value: 6, min: 1, max: 16, step: 0.5 },
   bomberAmmo: { value: 4, min: 1, max: 12, step: 1 },          // bombs
   // --- scout (keşif) ---
-  scoutSpeed: { value: 140, min: 100, max: 350, step: 5 },
+  scoutSpeed: { value: 190, min: 100, max: 350, step: 5 },
   scoutTurn: { value: 2.2, min: 0.8, max: 5, step: 0.1 },
   scoutHp: { value: 3, min: 1, max: 10, step: 0.5 },
 
   // --- transport (nakliye) ---
-  transportSpeed: { value: 80, min: 40, max: 200, step: 5 },
+  transportSpeed: { value: 105, min: 40, max: 200, step: 5 },
   transportTurn: { value: 1.6, min: 0.5, max: 3, step: 0.1 },
   transportHp: { value: 4, min: 1, max: 12, step: 0.5 },
   dropRange: { value: 70, min: 30, max: 150, step: 5 },        // troops land when this close to a softened point
@@ -38,6 +37,14 @@ window.CONFIG = {
   takeoffInterval: { value: 4, min: 0.5, max: 15, step: 0.5 }, // s between take-offs from one airfield
 
   // --- weapons ---
+  missilesPerPlane: { value: 2, min: 1, max: 6, step: 1 },     // fighters carry this many air-to-air missiles (bombers, scouts, transports cannot)
+  gunRange: { value: 95, min: 40, max: 200, step: 5 },         // forward cannon, short range
+  gunArc: { value: 0.35, min: 0.1, max: 0.8, step: 0.05 },     // rad, half cone in front
+  gunDpsFighter: { value: 1.1, min: 0, max: 4, step: 0.05 },   // hp/s on a plane in the cone
+  gunDpsBomber: { value: 0.2, min: 0, max: 4, step: 0.05 },
+  gunDpsScout: { value: 0.25, min: 0, max: 4, step: 0.05 },
+  gunDpsTransport: { value: 0.2, min: 0, max: 4, step: 0.05 },
+  radarLockBonus: { value: 0.18, min: 0, max: 0.28, step: 0.02 }, // extra missile hit chance inside own radar site range
   fireRange: { value: 230, min: 100, max: 500, step: 10 },     // missile launch range
   fireArc: { value: 0.6, min: 0.2, max: 1.5, step: 0.05 },     // rad, half cone in front
   fireCooldown: { value: 1.3, min: 0.3, max: 4, step: 0.1 },   // s between missiles
