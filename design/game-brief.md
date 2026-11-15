@@ -85,14 +85,16 @@ Harita açılır, mavi ana havalimanında filon park halinde, mini harita köşe
 
 ## Out of scope
 - deck seçimi: grow it
-- büyük harita: grow it
+- birden fazla harita veya ×1,7'den büyük harita: grow it
 - gelişmiş rakip yapay zekâ (izler, uyum sağlar): not tested yet: ask for it after play and the AI will try it untested
 - üretim ve ekonomi: change it after play *(guessed)*
 - çevrimiçi oynama: needs a server: not built yet
 - pistlerde iniş ve kalkış yönü; uçaklar inişten kalkış yönüne pistin tamamını kullanır (gerçek oyun için, prototip için değil) *(you said)*: grow it
 
 ## Build order
-1. Dilim: tek harita, 3 uçak tipi, 4 havalimanı + 2 radar sitesi, radar görüşü, cephane ve yenileme, zamanlayıcılı baskınlar, kazan/kaybet. Kazanmak: rakibin tüm noktaları. Kaybetmek: filo veya tüm noktalar gider.
+1. Dilim: tek harita, 3 uçak tipi, 4 havalimanı + 2 radar sitesi, radar görüşü, cephane ve yenileme, zamanlayıcılı baskınlar, kazan/kaybet. Kazanmak: rakibin tüm noktaları. Kaybetmek: filo veya tüm noktalar gider. *(yapıldı)*
+2. Oynadıktan sonra eklenenler: nakliye uçağı (4. tip) ve birlik indirerek ele geçirme, pistten sırayla kalkış, avcıda füze ve her uçakta yakın mesafe top, radar desteği (+R). *(yapıldı)*
+3. Harita: ×1,7 büyük harita, yükselti haritalı gerçekçi arazi (dağ sıraları, kıyı ve deniz, nehir vadisi, kontur çizgileri), arazinin yer radarını gölgelemesi. *(yapıldı; arazi gölgelemesi henüz oynanmadı, oynadıktan sonra kalıp kalmayacağına karar verilecek)*
 
 ---
 **Kill condition:** Radar görüşü ve ele geçirme iki ayar turundan sonra hâlâ sıkıcı geliyorsa. *(guessed)*
