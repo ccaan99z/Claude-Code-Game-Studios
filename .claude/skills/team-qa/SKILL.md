@@ -4,7 +4,6 @@ description: "Orchestrate the QA team through a full testing cycle — qa-lead s
 argument-hint: "[sprint | feature: system-name] [--review full|lean|solo]"
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Write, Edit, Agent, AskUserQuestion, Bash(bash "*/.claude/skills/team-qa/../../hooks/yaml-helper.sh" resolve_config *)
-model: sonnet
 ---
 
 # Team QA
