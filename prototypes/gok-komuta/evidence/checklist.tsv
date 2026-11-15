@@ -1,0 +1,25 @@
+L1	pass	evidence/play.png	oblique far terrain, border polygons, ground names, range rings, silhouettes with shadows; figures.png shows all three
+L2	pass	evidence/play.png	far camera, coloured zone borders, minimap, tagged units as in the reference; nothing copied
+L3	pass	index.html:99	~50 degree squash camera, wheel zoom, edge/WASD pan, minimap top-right (play.png)
+F1	pass	evidence/play.png	single 3200x2400 map, pan, zoom, minimap
+F2	pass	evidence/figures.png	3 types with own outlines, fleet 6/3/2 per side (reset)
+F3	pass	index.html:398	orders in issueCommand:299; auto return at ammo 0 at :398; not played through
+F4	pass	index.html:471	4 airfields + 2 radars in POINT_DEFS; capture by loitering and bombing in updatePoints; not played through
+F5	pass	index.html:265	enemy planes drawn only when inside radar/scout/sight sources; fog drawn in play.png
+F6	pass	index.html:507	timed raids with warning, banner, minimap ping, growing sizes; not played through
+F7	pass	index.html:552	over and results scenes with restart; not played through
+S1	pass	index.html:121	fixed fleets created in reset
+S2	pass	index.html:265	radar ranges in config, fog
+S3	pass	index.html:471	capture and destroy
+S4	pass	index.html:507	raid timer system
+S5	pass	index.html:398	ammo, rtb, rearm timer in updatePlane
+M1	pass	evidence/play.png	fleet parked at KARTAL USSU, minimap in the corner
+M2	not_assessed	-	scout order flow exists but was not played through
+M3	not_assessed	-	capture by loitering exists (updatePoints) but was not played through
+M4	not_assessed	-	the first gain was not played through
+C1	not_assessed	-	raidFirst 150 s with 12 s warning and ping in code; not waited out
+C2	not_assessed	-	raid size grows in updateEnemy; not waited out
+C3	not_assessed	-	rtb on empty ammo in code; raid timing not played
+C4	pass	index.html:398	no respawn: dead planes stay dead, roster card shows DUSTU
+C5	pass	index.html:552	loss goes to over scene; restart calls reset
+C6	not_assessed	-	provisional marker line, not a rule

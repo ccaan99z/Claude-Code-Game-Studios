@@ -1,0 +1,87 @@
+time	2026-11-15 15:03:08
+keep	lines	0	pinned	0
+checklist	L1	unlisted	-	Look: Uzaktan, hafif eğik kuş bakışı arazi. Yumuşak yeşil ve kahverengi tarla parçaları, ince nehir ve yollar, az detay. Dost taraf camgöbeği ve mavi, düşman kırmızı, tarafsız gri. Stratejik noktaların etrafı renkli sınır çizgisi ve büyük harfli bölge adı, radar menzili halka olarak çizilir. Uçaklar küçük, tek bakışta ayırt edilir siluetlerle çizilir (avcı ok kanatlı, bombardıman geniş ve ağır, keşif ince ve uzun), yerde gölge bırakır. Tüm figürler çizilir, emoji ve düz daire yok.	
+checklist	L2	unlisted	-	References: WARNO (verilen ekran görüntüsü: uzak kamera, renkli sınırlı bölgeler, mini harita, etiketli birimler), C&C Zero Hour (ele geçirme ve üs hissi). references/ dosyası: warno-screenshot (take: uzak kamera, az detay, renkli bölge sınırları, mini harita).	
+checklist	L3	unlisted	-	View: 2.5D · Camera: uzak, eğik kuş bakışı, ~50°, kaydırma ve yakınlaştırma, mini harita köşede. *(you said: uzak, az detay; açı ve sınırlar guessed)*	
+checklist	F1	unlisted	-	Uzak, eğik kamera ile tek harita, kaydırma, yakınlaştırma, mini harita	
+checklist	F2	unlisted	-	3 uçak tipi (avcı, bombardıman, keşif), her biri ayrı rol ve silüetle; iki tarafta sabit filo *(guessed: 6 avcı, 3 bombardıman, 2 keşif)*	
+checklist	F3	unlisted	-	Emir ver: git, saldır, in ve yenile; cephane sınırlı, bitince uçak havalimanına otomatik döner *(guessed: avcı 8 füze, bombardıman 4 bomba; keşif silahsız)*	
+checklist	F4	unlisted	-	4 havalimanı + 2 radar sitesi; ele geçirme (üstünde bekle) ve yok etme (bombala)	
+checklist	F5	unlisted	-	Radar menzili: yalnızca radarın veya keşfin kapsadığı yerdeki düşmanı görürsün	
+checklist	F6	unlisted	-	Rakip üssü zamanlayıcıyla artan baskınlar gönderir, uyarı ve mini harita ping'i ile	
+checklist	F7	unlisted	-	Kazan/kaybet ekranı ve yeniden başla	
+checklist	S1	unlisted	-	sabit filo · in the slice	
+checklist	S2	unlisted	-	radar menzili · in the slice	
+checklist	S3	unlisted	-	havalimanı ele geçirme / yok etme · in the slice	
+checklist	S4	unlisted	-	rakip baskınları (zamanlayıcı) · in the slice	
+checklist	S5	unlisted	-	cephane ve havalimanında yenileme · in the slice	
+checklist	M1	unlisted	-	Harita açılır, mavi ana havalimanında filon park halinde, mini harita köşede.	
+checklist	M2	unlisted	-	Bir keşif uçağını seçip ortadaki tarafsız havalimanına gönderirsin; radar halkası genişler ve ilk kırmızı iz görünür.	
+checklist	M3	unlisted	-	Avcıları aynı noktaya yollarsın, havalimanının üstünde bekleyip onu ele geçirirsin: bölge maviye döner, radar ağı büyür.	
+checklist	M4	unlisted	-	İlk kazanım budur.	
+checklist	C1	unlisted	-	İlk kırmızı baskın ~2:30'da gelir, öncesinde kısa bir uyarı çınlar ve mini haritada yeri yanar.	
+checklist	C2	unlisted	-	Her baskın bir öncekinden biraz büyüktür ve senin önemli bir noktanı hedefler.	
+checklist	C3	unlisted	-	Cephane sınırlıdır: uzun bir saldırıda filonun bir kısmı geri dönmek zorunda kalır ve baskın tam o boşlukta gelebilir.	
+checklist	C4	unlisted	-	Düşen uçak geri gelmez (sabit filo).	
+checklist	C5	unlisted	-	Kaybedersen bölüm baştan başlar.	
+checklist	C6	unlisted	-	*(provisional)*	
+browser	HeadlessChrome/157.0.0.0
+scene	play	0	title
+scene	play	1	play
+digits	log	17px "Segoe UI", Arial, sans-serif	tabular	0
+digits	log	bold 14px "Segoe UI", Arial, sans-serif	tabular	0
+digits	log	13px "Segoe UI", Arial, sans-serif	tabular	0
+digits	log	bold 12px "Segoe UI", Arial, sans-serif	tabular	0
+measure	step-time	play	0.026	1.100	194
+lane	play	stop	3.2	156
+uncaught	play	0
+text	play	canvas	199,595,446,622	41.3	2.48	inside	KARTAL ÜSSÜ
+text	play	canvas	497,449,722,469	41.3	2.47	inside	BATI RADAR
+text	play	canvas	857,224,1080,251	41.3	2.50	inside	BİLİNMİYOR
+text	play	canvas	957,-127,1180,-100	41.3	-	outside	BİLİNMİYOR
+text	play	canvas	1378,281,1601,308	41.3	-	outside	BİLİNMİYOR
+text	play	canvas	1564,-89,1787,-62	41.3	-	outside	BİLİNMİYOR
+text	play	canvas	20,17,335,34	19.5	14.74	inside	SÜRE 00:03   FİLO 11/11   NOKTA 2   DÜŞMAN 3
+text	play	canvas	20,49,140,59	18.0	9.43	inside	Sonraki baskın: 02:26
+text	play	canvas	1037,205,1092,218	19.5	10.09	inside	EMİRLER
+text	play	canvas	1037,228,1178,240	18.0	12.73	inside	Sağ tık zemin: git / devriye
+text	play	canvas	1037,245,1181,257	18.0	12.87	inside	Sağ tık düşman uçak: saldır
+text	play	canvas	1037,262,1204,274	18.0	12.87	inside	Sağ tık düşman nokta: bombala
+text	play	canvas	1047,279,1215,290	18.0	12.74	inside	   (bombardıman) / üstünde bekle
+text	play	canvas	1047,296,1116,308	18.0	12.63	inside	   (ele geçirme)
+text	play	canvas	1037,313,1175,325	18.0	12.76	inside	Sağ tık dost havalimanı: in
+text	play	canvas	1054,347,1091,356	18.0	13.15	inside	1 AVCI
+text	play	canvas	1123,347,1178,356	18.0	13.17	inside	2 BOMBA
+text	play	canvas	1207,345,1249,359	18.0	13.15	inside	3 KEŞİF
+text	play	canvas	1053,369,1091,380	18.0	13.17	inside	R DÖN
+text	play	canvas	1124,371,1177,380	18.0	13.17	inside	P DURAK
+text	play	canvas	1194,371,1264,383	18.0	13.15	inside	M SES: AÇIK
+text	play	canvas	52,650,89,659	18.0	15.35	inside	AVCI 1
+text	play	canvas	15,694,52,703	18.0	11.40	inside	HAZIR
+text	play	canvas	144,650,182,659	18.0	14.16	inside	AVCI 2
+text	play	canvas	107,694,144,703	18.0	11.03	inside	HAZIR
+text	play	canvas	236,650,274,659	18.0	12.62	inside	AVCI 3
+text	play	canvas	199,694,236,703	18.0	10.89	inside	HAZIR
+text	play	canvas	328,650,366,659	18.0	12.94	inside	AVCI 4
+text	play	canvas	291,694,328,703	18.0	10.06	inside	HAZIR
+text	play	canvas	420,650,458,659	18.0	12.91	inside	AVCI 5
+text	play	canvas	383,694,420,703	18.0	10.83	inside	HAZIR
+text	play	canvas	512,650,550,659	18.0	12.11	inside	AVCI 6
+text	play	canvas	475,694,512,703	18.0	10.45	inside	HAZIR
+text	play	canvas	587,650,641,659	18.0	12.15	inside	BOMBA 1
+text	play	canvas	567,694,604,703	18.0	10.54	inside	HAZIR
+text	play	canvas	679,650,734,659	18.0	13.34	inside	BOMBA 2
+text	play	canvas	659,694,696,703	18.0	10.44	inside	HAZIR
+text	play	canvas	771,650,826,659	18.0	14.90	inside	BOMBA 3
+text	play	canvas	751,694,788,703	18.0	10.46	inside	HAZIR
+text	play	canvas	877,648,917,662	18.0	15.18	inside	KEŞİF 1
+text	play	canvas	843,694,880,703	18.0	11.21	inside	HAZIR
+text	play	canvas	866,667,901,675	15.0	7.94	inside	silahsız
+text	play	canvas	969,648,1010,662	18.0	15.37	inside	KEŞİF 2
+text	play	canvas	935,694,972,703	18.0	10.95	inside	HAZIR
+text	play	canvas	958,667,993,675	15.0	7.58	inside	silahsız
+text	play	canvas	412,613,868,630	19.5	11.32	inside	Sağ tık ile hedefe gönder: önce keşif uçağını ORTA PİST yönü
+screen	play	drawn
+shot	play	prototypes/gok-komuta/evidence/play.png
+responds	changed	4
+overlap	play	BİLİNMİYOR	Sağ tık zemin: git / devriye

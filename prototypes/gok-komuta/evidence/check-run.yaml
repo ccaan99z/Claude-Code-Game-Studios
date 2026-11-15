@@ -1,0 +1,146 @@
+# The one-shot's small check (check-run/1).
+# Written by one-shot-check.sh --record: the results are /prototype's reading of
+# evidence/self-check.tsv; never edited by hand.
+kind: check-run/1
+engine: web
+browser: "HeadlessChrome/157.0.0.0"
+time: "2026-11-15 15:03:08"
+checks:
+  - id: boots
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: shot
+    result: pass
+    evidence:
+      - "evidence/play.png"
+  - id: outlines
+    result: pass
+    evidence:
+      - "evidence/figures.png"
+  - id: brief-words
+    result: pass
+    evidence:
+      - "evidence/brief-words.tsv"
+  - id: emoji
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: nearest-game
+    result: pass
+    evidence:
+      - "evidence/nearest-game.txt"
+brief_checklist:
+  - id: L1
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Look: Uzaktan, hafif eğik kuş bakışı arazi. Yumuşak yeşil ve kahverengi tarla parçaları, ince nehir ve yollar, az detay. Dost taraf camgöbeği ve mavi, düşman kırmızı, tarafsız gri. Stratejik noktaların etrafı renkli sınır çizgisi ve büyük harfli bölge adı, radar menzili halka olarak çizilir. Uçaklar küçük, tek bakışta ayırt edilir siluetlerle çizilir (avcı ok kanatlı, bombardıman geniş ve ağır, keşif ince ve uzun), yerde gölge bırakır. Tüm figürler çizilir, emoji ve düz daire yok."
+  - id: L2
+    result: pass
+    evidence: "evidence/play.png"
+    item: "References: WARNO (verilen ekran görüntüsü: uzak kamera, renkli sınırlı bölgeler, mini harita, etiketli birimler), C&C Zero Hour (ele geçirme ve üs hissi). references/ dosyası: warno-screenshot (take: uzak kamera, az detay, renkli bölge sınırları, mini harita)."
+  - id: L3
+    result: pass
+    evidence: "index.html:99"
+    item: "View: 2.5D · Camera: uzak, eğik kuş bakışı, ~50°, kaydırma ve yakınlaştırma, mini harita köşede. *(you said: uzak, az detay; açı ve sınırlar guessed)*"
+  - id: F1
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Uzak, eğik kamera ile tek harita, kaydırma, yakınlaştırma, mini harita"
+  - id: F2
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "3 uçak tipi (avcı, bombardıman, keşif), her biri ayrı rol ve silüetle; iki tarafta sabit filo *(guessed: 6 avcı, 3 bombardıman, 2 keşif)*"
+  - id: F3
+    result: pass
+    evidence: "index.html:398"
+    item: "Emir ver: git, saldır, in ve yenile; cephane sınırlı, bitince uçak havalimanına otomatik döner *(guessed: avcı 8 füze, bombardıman 4 bomba; keşif silahsız)*"
+  - id: F4
+    result: pass
+    evidence: "index.html:471"
+    item: "4 havalimanı + 2 radar sitesi; ele geçirme (üstünde bekle) ve yok etme (bombala)"
+  - id: F5
+    result: pass
+    evidence: "index.html:265"
+    item: "Radar menzili: yalnızca radarın veya keşfin kapsadığı yerdeki düşmanı görürsün"
+  - id: F6
+    result: pass
+    evidence: "index.html:507"
+    item: "Rakip üssü zamanlayıcıyla artan baskınlar gönderir, uyarı ve mini harita ping'i ile"
+  - id: F7
+    result: pass
+    evidence: "index.html:552"
+    item: "Kazan/kaybet ekranı ve yeniden başla"
+  - id: S1
+    result: pass
+    evidence: "index.html:121"
+    item: "sabit filo · in the slice"
+  - id: S2
+    result: pass
+    evidence: "index.html:265"
+    item: "radar menzili · in the slice"
+  - id: S3
+    result: pass
+    evidence: "index.html:471"
+    item: "havalimanı ele geçirme / yok etme · in the slice"
+  - id: S4
+    result: pass
+    evidence: "index.html:507"
+    item: "rakip baskınları (zamanlayıcı) · in the slice"
+  - id: S5
+    result: pass
+    evidence: "index.html:398"
+    item: "cephane ve havalimanında yenileme · in the slice"
+  - id: M1
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Harita açılır, mavi ana havalimanında filon park halinde, mini harita köşede."
+  - id: M2
+    result: not_run
+    mark: not assessed
+    why: "scout order flow exists but was not played through"
+    item: "Bir keşif uçağını seçip ortadaki tarafsız havalimanına gönderirsin; radar halkası genişler ve ilk kırmızı iz görünür."
+  - id: M3
+    result: not_run
+    mark: not assessed
+    why: "capture by loitering exists (updatePoints) but was not played through"
+    item: "Avcıları aynı noktaya yollarsın, havalimanının üstünde bekleyip onu ele geçirirsin: bölge maviye döner, radar ağı büyür."
+  - id: M4
+    result: not_run
+    mark: not assessed
+    why: "the first gain was not played through"
+    item: "İlk kazanım budur."
+  - id: C1
+    result: not_run
+    mark: not assessed
+    why: "raidFirst 150 s with 12 s warning and ping in code; not waited out"
+    item: "İlk kırmızı baskın ~2:30'da gelir, öncesinde kısa bir uyarı çınlar ve mini haritada yeri yanar."
+  - id: C2
+    result: not_run
+    mark: not assessed
+    why: "raid size grows in updateEnemy; not waited out"
+    item: "Her baskın bir öncekinden biraz büyüktür ve senin önemli bir noktanı hedefler."
+  - id: C3
+    result: not_run
+    mark: not assessed
+    why: "rtb on empty ammo in code; raid timing not played"
+    item: "Cephane sınırlıdır: uzun bir saldırıda filonun bir kısmı geri dönmek zorunda kalır ve baskın tam o boşlukta gelebilir."
+  - id: C4
+    result: pass
+    evidence: "index.html:398"
+    item: "Düşen uçak geri gelmez (sabit filo)."
+  - id: C5
+    result: pass
+    evidence: "index.html:552"
+    item: "Kaybedersen bölüm baştan başlar."
+  - id: C6
+    result: not_run
+    mark: not assessed
+    why: "provisional marker line, not a rule"
+    item: "*(provisional)*"
+measures:
+  - id: step-time
+    value: 1.100
+    unit: ms
+    by: browser
+    detail: "mean 0.026 ms, slowest 1.100 ms, 194 steps"

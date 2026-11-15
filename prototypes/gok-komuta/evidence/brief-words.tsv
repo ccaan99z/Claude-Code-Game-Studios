@@ -1,0 +1,12 @@
+2.5D	Ground texture is drawn with a ~50 degree squash (TILT=0.766) while buildings are extruded boxes and planes lift off their ground shadows by altitude	evidence/play.png
+eğik kuş bakışı	Oblique bird's-eye camera at ~50 degrees with a haze gradient toward the far side of the map	evidence/play.png
+uzak kamera	Default zoom 0.62 shows a wide stretch of the 3200x2400 map; wheel zoom 0.4-1.3	evidence/play.png
+az detay	Soft field patches, a thin river, roads, small villages and forest blobs only	evidence/play.png
+mini harita	Top-right minimap with radar rings, points, plane ticks, camera frame and raid ping	evidence/play.png
+renkli sınır çizgisi	Each strategic point has a coloured border polygon (cyan own, red enemy, grey neutral/unknown)	evidence/play.png
+büyük harfli bölge adı	Flattened bold uppercase names lying on the ground inside each zone (KARTAL ÜSSÜ, BATI RADAR)	evidence/play.png
+radar menzili halka	Dashed cyan range rings for own radar sources and scouts, with fog outside radar cover	evidence/play.png
+siluet	Fighter swept arrow, bomber wide and heavy, scout thin and long, each with its own outline and ground shadow	evidence/figures.png
+etiketli birimler	Airborne planes carry name tags (AVCI 1, KEŞİF 2, enemy tags in red)	evidence/play.png
+WARNO	Look reference only: far camera, coloured zone borders, minimap, unit tags; no names, UI or art copied	evidence/play.png
+C&C Zero Hour	Capture-and-base feel only: loiter over a point to capture it; nothing copied	evidence/play.png
