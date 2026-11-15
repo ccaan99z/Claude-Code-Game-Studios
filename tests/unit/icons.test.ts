@@ -9,14 +9,19 @@ vi.stubGlobal('devicePixelRatio', 1); vi.stubGlobal('innerWidth', 1280); vi.stub
 vi.stubGlobal('document', { getElementById: () => ({ getContext: () => ctxStub, style: {} }) });
 
 describe('icons', () => {
-  it('every plane type has a silhouette and detail paths', async () => {
+  it('every plane type and side has a built airframe with all its paths', async () => {
     const { TYPES } = await import('../../src/game/map');
     const { planeShapes } = await import('../../src/render/sprites');
-    for (const t of TYPES) {
-      expect(planeShapes.PATHS[t], t).toBeTruthy();
-      const d = planeShapes.DETAIL[t];
-      expect(d.dark && d.glass && d.lit && d.low && d.spine, t).toBeTruthy();
+    for (const t of TYPES) for (const side of ['blue', 'red']) {
+      const b = planeShapes.PATHS[t]?.[side];
+      expect(b, t + side).toBeTruthy();
+      expect(b.sil && b.wing && b.lit && b.low && b.dark && b.trim && b.glass && b.glint && b.fins && b.panel && b.disc && b.mark, t + side).toBeTruthy();
     }
+  });
+  it('blue and red fly different designs for each type', async () => {
+    const { DESIGNS } = await import('../../src/render/aircraftDesigns');
+    const { TYPES } = await import('../../src/game/map');
+    for (const t of TYPES) expect(JSON.stringify(DESIGNS[t].blue.fus)).not.toBe(JSON.stringify(DESIGNS[t].red.fus));
   });
   it('point kinds are ones the world drawer handles (air or radar)', async () => {
     const { POINT_DEFS } = await import('../../src/game/map');
