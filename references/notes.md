@@ -1,0 +1,2 @@
+- pasted-1.webp: take: uzak eğik kamera, az detay, renkli bölge sınırları, mini harita, etiketli birimler; avoid: WARNO'nun adları ve arayüz kopyası
+- pasted-2.webp: take: gerçekçi arazi: dağ sıraları ve vadiler, kıyı ve deniz, nehir yatağı, ince kırmızı kontur çizgileri, karlı zirveler, koyu orman yeşili; avoid: arayüz öğeleri ve işaretleri
