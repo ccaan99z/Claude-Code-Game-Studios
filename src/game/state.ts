@@ -18,7 +18,7 @@ export function makePoint(d: Loose) {
     poly.push([d.x + Math.cos(a) * rr, d.y + Math.sin(a) * rr * 0.8]);
   }
   const maxhp = d.kind === 'air' ? tune.airfieldHp : tune.radarHp;
-  return { ...d, poly, maxhp, hp: maxhp, destroyed: false, cap: 0, bombedT: 99, seen: d.owner === 'blue', known: d.owner, vis: d.owner === 'blue' };
+  return { ...d, startOwner: d.owner, poly, maxhp, hp: maxhp, destroyed: false, cap: 0, bombedT: 99, seen: d.owner === 'blue', known: d.owner, vis: d.owner === 'blue' };
 }
 export function slotPos(pt: Loose, i: Loose) {
   const lx = -150 + (i % 6) * 60, ly = 72 + Math.floor(i / 6) * 46, c = Math.cos(pt.ang), s = Math.sin(pt.ang);
@@ -34,7 +34,7 @@ export function reset(seed: number) {
     const counts: Loose = { fighter: tune.fleetFighters, bomber: tune.fleetBombers, scout: tune.fleetScouts, transport: side === 'blue' ? tune.fleetTransports : 0 };
     for (const type of TYPES) for (let i = 0; i < counts[type]; i++) {
       const sp = slotPos(home, slot);
-      const p: Loose = { id: id++, side, type, x: sp.x, y: sp.y, h: home.ang, v: 0, alt: 0, mode: 'parked', pt: home, slot: slot++, ammo: 0, hp: 0, cd: 0, bcd: 0, tx: 0, ty: 0, target: null, tpt: null, arrived: false, lostT: 0, rearm: 0, dead: false, vis: side === 'blue', raid: false, station: 0, idx: 0, noBase: false, num: 0, troops: true, wait: 0, pending: null };
+      const p: Loose = { id: id++, side, type, x: sp.x, y: sp.y, h: home.ang, v: 0, alt: 0, mode: 'parked', pt: home, slot: slot++, ammo: 0, hp: 0, cd: 0, bcd: 0, tx: 0, ty: 0, target: null, tpt: null, arrived: false, lostT: 0, rearm: 0, dead: false, vis: side === 'blue', raid: false, escort: null, blind: 0, station: 0, idx: 0, noBase: false, num: 0, troops: true, wait: 0, pending: null };
       p.hp = tp(p, 'Hp'); p.ammo = type === 'bomber' ? tune.bomberAmmo : 0; p.msl = type === 'fighter' ? tune.missilesPerPlane : 0;
       planes.push(p);
     }
@@ -46,7 +46,7 @@ export function reset(seed: number) {
     t: 0, score: 0, gained: '', cam, pts, planes, missiles: [], fx: [], sel: new Set(), srcs: [],
     raid: { n: 0, nextAt: tune.raidFirst, warned: false, target: null }, ping: null, alert: null,
     lost: 0, kills: 0, captured: 0, destroyed: 0, flags: { ordered: false, a2seen: false, captured: false, raidSeen: false },
-    ended: false, scoutT: 0,
+    ended: false, scoutT: 0, redSeen: new Set<number>(),
   };
 }
 export const alive = (side: Loose) => state.planes.filter((p: Loose) => !p.dead && p.side === side);

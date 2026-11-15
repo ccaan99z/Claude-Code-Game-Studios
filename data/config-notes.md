@@ -52,6 +52,15 @@ holds no comments. The values themselves are in `data/config.json`.
 - `defenderReserve`: red fighters kept home to scramble
 - `scrambleRange`: blue plane this close to a red point
 - `raidStationTime`: s raid fighters loiter at target
+- `escortAhead`: px an escort fighter flies ahead of its bomber
+- `escortSide`: px escorts fan out sideways from the bomber's line
+- `escortGuard`: px around the bomber in which a detected blue plane counts as a threat to it
+- `escortLeash`: px an escort may chase a threat away from its bomber before it comes back
+- `redLoseContact`: s red keeps chasing a blue plane its radar/scouts no longer detect
+- `raidWeakBias`: how strongly red prefers poorly defended points (0 = old random choice)
+- `raidDefenseRadius`: px around a point in which blue fighters count as its defence
+- `raidIsolationDist`: px to the nearest other blue airfield at which a point counts as fully isolated
+- `raidRetakeBias`: extra weight (x) for blue points that were red at the start (a counter-attack)
 
 --- camera / look ---
 - `camSpeed`: screen px/s
