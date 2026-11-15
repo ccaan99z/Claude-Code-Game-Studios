@@ -1,98 +1,32 @@
-// The game: the one-shot's script, carried over as it was. The grow step splits it
-// by what the code does and moves it to TypeScript.
-import './config.js';
+// The game: scenes, the fixed step and the drawing. Rules with no browser in them are in src/game/;
+// the canvas, the keys, the sound and the values are in their own modules.
+import { SEED, tune } from './config';
+import { params, clock, install, seedFrom } from './hook';
+import { W, H, FONT, PIXEL, canvas, ctx, clear, text } from './screen';
+import { down, hit, pressed } from './input';
+import { isMuted, setMuted, tone, startAudio } from './audio';
+import { rng, setSeed, clamp, dist, angDiff, fmtTime, isSoftened, hitChance, nextLaunchSlot, raidGap } from './game/rules';
+import type { Loose } from './game/types';
 
-'use strict';
-// ---- Built to be checked ----------------------------------------------------------------
-const params = new URLSearchParams(location.search);
-const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.speed is CONFIG.speed.value
 const STEP = 1 / 60;
-const W = 1280, H = 720;
-const PIXEL = false;
-const FONT = 'Segoe UI, Arial, sans-serif';
 const TITLE = 'GÖK KOMUTA';
 const CONTROLS = [
   'Sol tık / sürükle: uçak seç     Sağ tık: emir (zemin = git, düşman = saldır, dost havalimanı = in)',
   'WASD / oklar / ekran kenarı: kaydır     Tekerlek: yakınlaştır     Mini harita: tıkla',
   '1 Avcı   2 Bombardıman   3 Keşif   4 Nakliye   Q Hepsi   R Üsse dön   Boşluk: kamerayı seçime götür   P: duraklat   M: ses',
 ];
-const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 };
 const CHEAP = params.get('render') === 'cheap';
-let seed;
-function rng() { // mulberry32
-  seed = (seed + 0x6D2B79F5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-}
-const events = [];
-
-// ---- Screen ---------------------------------------------------------------------------
-const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
-function fit() {
-  const k = Math.min(innerWidth / W, innerHeight / H);
-  const s = PIXEL ? Math.max(1, Math.floor(k)) : k;
-  const r = PIXEL ? 1 : s * (devicePixelRatio || 1);
-  canvas.width = Math.round(W * r); canvas.height = Math.round(H * r);
-  canvas.style.width = Math.round(W * s) + 'px'; canvas.style.height = Math.round(H * s) + 'px';
-  canvas.style.marginTop = Math.max(0, Math.floor((innerHeight - H * s) / 2)) + 'px';
-  canvas.style.imageRendering = PIXEL ? 'pixelated' : 'auto';
-  ctx.setTransform(r, 0, 0, r, 0, 0); ctx.imageSmoothingEnabled = !PIXEL;
-}
-addEventListener('resize', fit); fit();
-function clear(c) { ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); }
-function text(s, x, y, size, c, align = 'center', bold = false) {
-  ctx.fillStyle = c; ctx.font = `${bold ? 'bold ' : ''}${size}px ${FONT}`; ctx.textAlign = align;
-  ctx.textBaseline = 'middle'; ctx.fillText(s, x, y);
-}
-
-// ---- Input ------------------------------------------------------------------------------
-const down = new Set(), hit = new Set();
-const pressed = code => hit.has(code);
-addEventListener('keydown', e => {
-  startAudio();
-  if (!e.repeat) { down.add(e.code); hit.add(e.code); }
-  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
-});
-addEventListener('keyup', e => down.delete(e.code));
-addEventListener('pointerdown', () => startAudio());
-addEventListener('blur', () => down.clear());
-
-// ---- Audio ------------------------------------------------------------------------------
-let audio = null, muted = false;
-function startAudio() {
-  if (!audio) {
-    const ac = window.GAME_AUDIO || new (window.AudioContext || window.webkitAudioContext)();
-    const out = ac.createGain(); out.gain.value = muted ? 0 : tune.volume;
-    out.connect(ac.destination); audio = { ac, out };
-  }
-  if (audio.ac.state === 'suspended') audio.ac.resume();
-}
-function setMuted(m) { muted = m; if (audio) audio.out.gain.value = m ? 0 : tune.volume; }
-addEventListener('tune', () => setMuted(muted));
-function tone(freq, dur, type = 'square', vol = 0.3, slide = 0) {
-  if (!audio || muted) return;
-  const t = audio.ac.currentTime, o = audio.ac.createOscillator(), g = audio.ac.createGain();
-  o.type = type; o.frequency.setValueAtTime(freq, t);
-  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), t + dur);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g).connect(audio.out); o.start(t); o.stop(t + dur);
-}
+const events: Loose[] = [];
 
 // ---- The game: constants and helpers ------------------------------------------------------
 const MS = 1.4; // map scale: airfields sit further apart than in the first build
 const WW = 3200 * MS, WH = 2400 * MS, TILT = 0.766; // world size; sin(50 deg): the camera's squash of the ground
 const COL = { blue: '#37c9e6', blueD: '#12566f', red: '#ef4b4b', redD: '#6b1517', neu: '#aab0b9', neuD: '#4a4f58' };
 const TYPES = ['fighter', 'bomber', 'scout', 'transport'];
-const TNAME = { fighter: 'AVCI', bomber: 'BOMBARDIMAN', scout: 'KEŞİF', transport: 'NAKLİYE' };
-const SIDE_NAME = { blue: 'DOST', red: 'DÜŞMAN' };
-const sideCol = (s, dark) => s === 'blue' ? (dark ? COL.blueD : COL.blue) : s === 'red' ? (dark ? COL.redD : COL.red) : (dark ? COL.neuD : COL.neu);
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
-const fmtTime = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-const tp = (p, k) => tune[p.type + k];
+const TNAME: Loose = { fighter: 'AVCI', bomber: 'BOMBARDIMAN', scout: 'KEŞİF', transport: 'NAKLİYE' };
+const SIDE_NAME: Loose = { blue: 'DOST', red: 'DÜŞMAN' };
+const sideCol = (s: Loose, dark?: Loose) => s === 'blue' ? (dark ? COL.blueD : COL.blue) : s === 'red' ? (dark ? COL.redD : COL.red) : (dark ? COL.neuD : COL.neu);
+const tp = (p: Loose, k: Loose) => tune[p.type + k];
 
 const POINT_DEFS = [
   { id: 'A1', name: 'KARTAL ÜSSÜ', kind: 'air', x: 520, y: 1960, ang: -0.3, owner: 'blue' },
@@ -105,13 +39,13 @@ const POINT_DEFS = [
 for (const d of POINT_DEFS) { d.x = Math.round(d.x * MS); d.y = Math.round(d.y * MS); }
 
 // ---- Silhouettes (nose to +x; half outlines mirrored) ---------------------------------------
-const HALF = {
+const HALF: Loose = {
   fighter: [[17, 0], [6, 2.2], [-1, 12.5], [-5, 12.5], [-3, 3], [-9, 2.6], [-12.5, 6.5], [-14.5, 6.5], [-13, 0]],
   bomber: [[22, 0], [17, 3.5], [6, 4.5], [5, 20], [0, 20], [-2, 5.5], [-14, 4.5], [-18, 10], [-21, 10], [-21, 0]],
   scout: [[27, 0], [12, 1.7], [3, 2.2], [2.5, 17], [-1, 17], [-3, 2.4], [-20, 1.8], [-23, 5.5], [-25, 5.5], [-25, 0]],
   transport: [[19, 0], [14, 6], [-4, 7], [-4, 16], [-9, 16], [-11, 7], [-18, 6.5], [-21, 12], [-23, 12], [-23, 0]],
 };
-const PATHS = {};
+const PATHS: Loose = {};
 for (const k of TYPES) {
   const h = HALF[k], p = new Path2D();
   p.moveTo(h[0][0], h[0][1]);
@@ -119,7 +53,7 @@ for (const k of TYPES) {
   for (let i = h.length - 1; i >= 0; i--) p.lineTo(h[i][0], -h[i][1]);
   p.closePath(); PATHS[k] = p;
 }
-function drawPlane(type, side, px, py, h, sc, alpha = 1, shadow = false) {
+function drawPlane(type: Loose, side: Loose, px: Loose, py: Loose, h: Loose, sc: Loose, alpha = 1, shadow = false) {
   ctx.save(); ctx.globalAlpha = alpha; ctx.translate(px, py); ctx.scale(1, TILT); ctx.rotate(h); ctx.scale(sc, sc);
   if (shadow) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fill(PATHS[type]); ctx.restore(); return; }
   ctx.fillStyle = sideCol(side); ctx.fill(PATHS[type]);
@@ -135,23 +69,23 @@ function drawPlane(type, side, px, py, h, sc, alpha = 1, shadow = false) {
 }
 
 // ---- Camera -------------------------------------------------------------------------------
-let cam;
-const sxOf = wx => (wx - cam.x) * cam.z + W / 2;
-const syOf = wy => (wy - cam.y) * cam.z * TILT + H / 2;
-const toWorld = (px, py) => ({ x: (px - W / 2) / cam.z + cam.x, y: (py - H / 2) / (cam.z * TILT) + cam.y });
+let cam: Loose;
+const sxOf = (wx: Loose) => (wx - cam.x) * cam.z + W / 2;
+const syOf = (wy: Loose) => (wy - cam.y) * cam.z * TILT + H / 2;
+const toWorld = (px: Loose, py: Loose) => ({ x: (px - W / 2) / cam.z + cam.x, y: (py - H / 2) / (cam.z * TILT) + cam.y });
 function clampCam() {
   const hw = W / 2 / cam.z, hh = H / 2 / (cam.z * TILT);
   cam.x = WW <= hw * 2 ? WW / 2 : clamp(cam.x, hw, WW - hw);
   cam.y = WH <= hh * 2 ? WH / 2 : clamp(cam.y, hh, WH - hh);
 }
 const iconSc = () => tune.iconScale * (0.55 + cam.z * 0.8);
-const liftPx = p => p.alt * 22 * (0.6 + cam.z * 0.6);
+const liftPx = (p: Loose) => p.alt * 22 * (0.6 + cam.z * 0.6);
 
 // ---- Terrain texture (drawn once, world space; the projection is affine so it is one drawImage) -
-let terr = null;
+let terr: Loose = null;
 function buildTerrain() {
   const TS = 0.5, c = document.createElement('canvas'); c.width = WW * TS; c.height = WH * TS;
-  const g = c.getContext('2d'); g.scale(TS, TS);
+  const g = c.getContext('2d') as CanvasRenderingContext2D; g.scale(TS, TS);
   let s = 77; const r = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   g.fillStyle = '#6e8c4a'; g.fillRect(0, 0, WW, WH);
   const pal = ['#8aa65a', '#a3b86a', '#6f8f4a', '#b9a368', '#8b7a4e', '#c3b27a', '#74914d', '#9aa860', '#7d6b45', '#b0b56e'];
@@ -177,14 +111,14 @@ function buildTerrain() {
       g.fillStyle = r() < 0.5 ? '#3f6b3a' : '#2f5a33'; g.beginPath(); g.ellipse(fx + Math.cos(a) * d, fy + Math.sin(a) * d * 0.8, rr, rr * 0.85, 0, 0, 6.28); g.fill();
     }
   }
-  const road = (a, b, bend) => {
+  const road = (a: Loose, b: Loose, bend: Loose) => {
     const mx = (a.x + b.x) / 2 + bend, my = (a.y + b.y) / 2 - bend * 0.6;
-    for (const [w, col] of [[13, '#6f6141'], [7, '#d9ca9f']]) { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(mx, my, b.x, b.y); g.stroke(); }
+    for (const [w, col] of [[13, '#6f6141'], [7, '#d9ca9f']] as [number, string][]) { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(mx, my, b.x, b.y); g.stroke(); }
   };
   const P = Object.fromEntries(POINT_DEFS.map(p => [p.id, p]));
   road(P.A1, P.R1, 40); road(P.R1, P.A2, -80); road(P.A2, P.A3, 90); road(P.A2, P.R2, -60); road(P.R2, P.A4, 70); road(P.A3, P.A4, -50);
   // river
-  const rv = []; for (let y = -60; y <= WH + 60; y += 120) rv.push([1180 * MS + Math.sin(y / 330) * 110 + Math.sin(y / 140) * 30, y]);
+  const rv: Loose = []; for (let y = -60; y <= WH + 60; y += 120) rv.push([1180 * MS + Math.sin(y / 330) * 110 + Math.sin(y / 140) * 30, y]);
   const rpath = () => { g.beginPath(); g.moveTo(rv[0][0], rv[0][1]); for (let i = 1; i < rv.length - 1; i++) g.quadraticCurveTo(rv[i][0], rv[i][1], (rv[i][0] + rv[i + 1][0]) / 2, (rv[i][1] + rv[i + 1][1]) / 2); };
   g.lineCap = 'round'; g.lineJoin = 'round';
   g.strokeStyle = '#cbbf8e'; g.lineWidth = 70; rpath(); g.stroke();
@@ -203,12 +137,12 @@ function buildTerrain() {
 }
 
 // ---- Game state -----------------------------------------------------------------------------
-let scene, state;
-const mouse = { x: 0, y: 0, in: false, moved: false, drag: null };
-let ui = { cards: [], buttons: [] };
+let scene: Loose, state: Loose;
+const mouse: Loose = { x: 0, y: 0, in: false, moved: false, drag: null };
+let ui: Loose = { cards: [], buttons: [] };
 const MM = { x: W - 250, y: 10, w: 240, h: 180 };
 
-function makePoint(d) {
+function makePoint(d: Loose) {
   const poly = [], R = d.kind === 'air' ? 250 : 150, n = 11;
   for (let i = 0; i < n; i++) {
     const a = i / n * Math.PI * 2, el = d.kind === 'air' ? 1 + 0.45 * Math.abs(Math.cos(a - d.ang)) : 1;
@@ -218,25 +152,25 @@ function makePoint(d) {
   const maxhp = d.kind === 'air' ? tune.airfieldHp : tune.radarHp;
   return { ...d, poly, maxhp, hp: maxhp, destroyed: false, cap: 0, bombedT: 99, seen: d.owner === 'blue', known: d.owner, vis: d.owner === 'blue' };
 }
-function slotPos(pt, i) {
+function slotPos(pt: Loose, i: Loose) {
   const lx = -150 + (i % 6) * 60, ly = 72 + Math.floor(i / 6) * 46, c = Math.cos(pt.ang), s = Math.sin(pt.ang);
   return { x: pt.x + lx * c - ly * s, y: pt.y + lx * s + ly * c };
 }
 function reset() {
-  seed = Number(params.get('seed')) || CONFIG.seed;
+  setSeed(seedFrom(SEED));
   const pts = POINT_DEFS.map(makePoint);
   const planes = []; let id = 1;
   for (const side of ['blue', 'red']) {
     const home = pts.find(p => p.id === (side === 'blue' ? 'A1' : 'A4')); let slot = 0;
-    const counts = { fighter: tune.fleetFighters, bomber: tune.fleetBombers, scout: tune.fleetScouts, transport: side === 'blue' ? tune.fleetTransports : 0 };
+    const counts: Loose = { fighter: tune.fleetFighters, bomber: tune.fleetBombers, scout: tune.fleetScouts, transport: side === 'blue' ? tune.fleetTransports : 0 };
     for (const type of TYPES) for (let i = 0; i < counts[type]; i++) {
       const sp = slotPos(home, slot);
-      const p = { id: id++, side, type, x: sp.x, y: sp.y, h: home.ang, v: 0, alt: 0, mode: 'parked', pt: home, slot: slot++, ammo: 0, hp: 0, cd: 0, bcd: 0, tx: 0, ty: 0, target: null, tpt: null, arrived: false, lostT: 0, rearm: 0, dead: false, vis: side === 'blue', raid: false, station: 0, idx: 0, noBase: false, num: 0, troops: true, wait: 0, pending: null };
+      const p: Loose = { id: id++, side, type, x: sp.x, y: sp.y, h: home.ang, v: 0, alt: 0, mode: 'parked', pt: home, slot: slot++, ammo: 0, hp: 0, cd: 0, bcd: 0, tx: 0, ty: 0, target: null, tpt: null, arrived: false, lostT: 0, rearm: 0, dead: false, vis: side === 'blue', raid: false, station: 0, idx: 0, noBase: false, num: 0, troops: true, wait: 0, pending: null };
       p.hp = tp(p, 'Hp'); p.ammo = type === 'bomber' ? tune.bomberAmmo : 0; p.msl = type === 'fighter' ? tune.missilesPerPlane : 0;
       planes.push(p);
     }
   }
-  let nb = { fighter: 0, bomber: 0, scout: 0, transport: 0 };
+  let nb: Loose = { fighter: 0, bomber: 0, scout: 0, transport: 0 };
   for (const p of planes) if (p.side === 'blue') p.num = ++nb[p.type];
   cam = { x: 800 * MS, y: 1750 * MS, z: tune.zoomStart }; clampCam();
   state = {
@@ -247,78 +181,78 @@ function reset() {
   };
   if (!terr) buildTerrain();
 }
-const alive = side => state.planes.filter(p => !p.dead && p.side === side);
-function say(msg, t = 5, col = '#ffe27a') { state.alert = { text: msg, t, col }; }
+const alive = (side: Loose) => state.planes.filter((p: Loose) => !p.dead && p.side === side);
+function say(msg: Loose, t = 5, col = '#ffe27a') { state.alert = { text: msg, t, col }; }
 
 // ---- Visibility ---------------------------------------------------------------------------
 function computeVision() {
-  const S = state, srcs = [];
+  const S = state, srcs: Loose = [];
   for (const pt of S.pts) if (pt.owner === 'blue' && pt.hp > 0) srcs.push({ x: pt.x, y: pt.y, r: pt.kind === 'air' ? tune.radarRangeAirfield : tune.radarRangeSite, ring: true });
   for (const p of S.planes) if (!p.dead && p.side === 'blue' && p.alt > 0.5) srcs.push({ x: p.x, y: p.y, r: p.type === 'scout' ? tune.radarRangeScout : tune.sightRange, ring: p.type === 'scout' });
   S.srcs = srcs;
-  const see = (x, y) => { for (const s of srcs) if ((x - s.x) ** 2 + (y - s.y) ** 2 <= s.r * s.r) return true; return false; };
+  const see = (x: Loose, y: Loose) => { for (const s of srcs) if ((x - s.x) ** 2 + (y - s.y) ** 2 <= s.r * s.r) return true; return false; };
   for (const p of S.planes) if (p.side === 'red') p.vis = !p.dead && see(p.x, p.y) && p.alt > 0.3 || (!p.dead && p.alt <= 0.3 && see(p.x, p.y));
   for (const pt of S.pts) {
     pt.vis = pt.owner === 'blue' || see(pt.x, pt.y);
     if (pt.vis) { pt.seen = true; pt.known = pt.destroyed ? 'ruin' : pt.owner; }
   }
-  if (!S.flags.a2seen && S.pts.find(p => p.id === 'A3').seen) S.flags.a2seen = true;
+  if (!S.flags.a2seen && S.pts.find((p: Loose) => p.id === 'A3').seen) S.flags.a2seen = true;
 }
 
 // ---- Orders -------------------------------------------------------------------------------
-function nearestAirfield(side, x, y) {
+function nearestAirfield(side: Loose, x: Loose, y: Loose) {
   let best = null, bd = 1e9;
   for (const pt of state.pts) if (pt.kind === 'air' && pt.owner === side && pt.hp > 0) { const d = Math.hypot(pt.x - x, pt.y - y); if (d < bd) { bd = d; best = pt; } }
   return best;
 }
-function takeoff(p) { if (p.mode === 'parked' || p.mode === 'rearm' || p.mode === 'queued') { p.pt = null; p.pending = null; p.v = 40; p.mode = 'move'; p.tx = p.x; p.ty = p.y; } }
+function takeoff(p: Loose) { if (p.mode === 'parked' || p.mode === 'rearm' || p.mode === 'queued') { p.pt = null; p.pending = null; p.v = 40; p.mode = 'move'; p.tx = p.x; p.ty = p.y; } }
 // Planes on the ground leave one at a time: each airfield hands out take-off slots tune.takeoffInterval apart.
-function launchOrder(p, fn) {
+function launchOrder(p: Loose, fn: Loose) {
   if (p.mode === 'queued') { p.pending = fn; return; }
   if ((p.mode === 'parked' || p.mode === 'rearm') && p.pt) {
     const pt = p.pt, S = state;
-    pt.launchT = Math.max(pt.launchT || 0, S.t);
-    const w = pt.launchT - S.t; pt.launchT += tune.takeoffInterval;
+    const slot = nextLaunchSlot(pt.launchT || 0, S.t, tune.takeoffInterval);
+    const w = slot.wait; pt.launchT = slot.next;
     if (w > 0.05) { p.mode = 'queued'; p.wait = w; p.pending = fn; return; }
   }
   fn();
 }
-const isWeak = pt => pt.owner === 'red' && pt.hp > 0 && pt.hp <= pt.maxhp * tune.weakFrac + 0.5;
-const blueHasTransport = () => state.planes.some(p => !p.dead && p.side === 'blue' && p.type === 'transport');
-function orderMove(p, x, y, n = 0) {
+const isWeak = (pt: Loose): boolean => isSoftened(pt.owner, pt.hp, pt.maxhp, tune.weakFrac);
+const blueHasTransport = () => state.planes.some((p: Loose) => !p.dead && p.side === 'blue' && p.type === 'transport');
+function orderMove(p: Loose, x: Loose, y: Loose, n = 0) {
   p.raid = false;
   const a = n * 2.4, r = n === 0 ? 0 : 34 + 14 * Math.sqrt(n);
   const tx = clamp(x + Math.cos(a) * r, 30, WW - 30), ty = clamp(y + Math.sin(a) * r, 30, WH - 30);
   launchOrder(p, () => { takeoff(p); p.mode = 'move'; p.arrived = false; p.target = null; p.tpt = null; p.tx = tx; p.ty = ty; });
 }
-function orderRtb(p, pt) {
+function orderRtb(p: Loose, pt?: Loose) {
   pt = pt || nearestAirfield(p.side, p.x, p.y);
   if (!pt) { p.noBase = true; p.mode = 'move'; p.tx = p.x; p.ty = p.y; p.arrived = false; return; }
   p.raid = false;
   launchOrder(p, () => { takeoff(p); p.noBase = false; p.mode = 'rtb'; p.pt = pt; p.target = null; p.tpt = null; });
 }
-function orderAttackAir(p, e) { launchOrder(p, () => { takeoff(p); p.mode = 'attackAir'; p.target = e; p.lostT = 0; p.tpt = null; }); }
-function orderBomb(p, pt) { launchOrder(p, () => { takeoff(p); p.mode = 'bomb'; p.tpt = pt; p.target = null; }); }
-function orderDrop(p, pt) { launchOrder(p, () => { takeoff(p); p.mode = 'drop'; p.tpt = pt; p.target = null; p.arrived = false; }); }
-function evacuate(pt) {
+function orderAttackAir(p: Loose, e: Loose) { launchOrder(p, () => { takeoff(p); p.mode = 'attackAir'; p.target = e; p.lostT = 0; p.tpt = null; }); }
+function orderBomb(p: Loose, pt: Loose) { launchOrder(p, () => { takeoff(p); p.mode = 'bomb'; p.tpt = pt; p.target = null; }); }
+function orderDrop(p: Loose, pt: Loose) { launchOrder(p, () => { takeoff(p); p.mode = 'drop'; p.tpt = pt; p.target = null; p.arrived = false; }); }
+function evacuate(pt: Loose) {
   for (const p of state.planes) {
     if (p.dead) continue;
     if ((p.mode === 'parked' || p.mode === 'rearm' || p.mode === 'queued') && p.pt === pt) { p.mode = 'move'; p.pending = null; p.pt = null; p.v = 40; p.tx = p.x; p.ty = p.y; p.arrived = false; }
     if (p.mode === 'rtb' && p.pt === pt) orderRtb(p);
   }
 }
-function captureByDrop(p, pt) {
+function captureByDrop(p: Loose, pt: Loose) {
   pt.owner = 'blue'; pt.cap = 0; pt.hp = Math.max(pt.hp, pt.maxhp * 0.6); pt.known = 'blue'; pt.seen = true; pt.vis = true; pt.bombedT = 0; pt.weakSaid = false;
   state.captured++; state.flags.captured = true; p.troops = false;
   say(`${pt.name} ele geçirildi: birlikler indi${pt.kind === 'radar' ? ', radar senin' : ', havalimanı senin'}!`, 5, '#9dffb0'); tone(520, 0.4, 'triangle', 0.25, 400);
   evacuate(pt); orderRtb(p);
 }
-function selectedPlanes() { return state.planes.filter(p => !p.dead && p.side === 'blue' && state.sel.has(p.id)); }
-function issueCommand(px, py) {
+function selectedPlanes() { return state.planes.filter((p: Loose) => !p.dead && p.side === 'blue' && state.sel.has(p.id)); }
+function issueCommand(px: Loose, py: Loose) {
   const S = state, sel = selectedPlanes();
   if (!sel.length) return;
-  if (sel.some(p => p.mode === 'rearm')) { /* rearming planes ignore orders */ }
-  const ord = sel.filter(p => p.mode !== 'rearm');
+  if (sel.some((p: Loose) => p.mode === 'rearm')) { /* rearming planes ignore orders */ }
+  const ord = sel.filter((p: Loose) => p.mode !== 'rearm');
   if (!ord.length) { say('İkmal sürüyor: uçak hazır olunca emir ver.', 3); return; }
   let w;
   if (px >= MM.x && px <= MM.x + MM.w && py >= MM.y && py <= MM.y + MM.h) w = { x: (px - MM.x) / MM.w * WW, y: (py - MM.y) / MM.h * WH };
@@ -347,8 +281,8 @@ function issueCommand(px, py) {
 }
 
 // ---- Combat helpers ---------------------------------------------------------------------------
-function boom(x, y, size = 1, kind = 'boom') { state.fx.push({ x, y, t: 0, life: kind === 'smoke' ? 1.6 : 0.7, size, kind }); }
-function hurt(p, d) {
+function boom(x: Loose, y: Loose, size = 1, kind = 'boom') { state.fx.push({ x, y, t: 0, life: kind === 'smoke' ? 1.6 : 0.7, size, kind }); }
+function hurt(p: Loose, d: Loose) {
   if (p.dead) return; p.hp -= d;
   if (p.hp <= 0) {
     p.dead = true; boom(p.x, p.y, 1.4); boom(p.x, p.y, 1, 'smoke'); state.sel.delete(p.id);
@@ -358,13 +292,13 @@ function hurt(p, d) {
   }
 }
 // A plane inside the range of its own side's radar site locks missiles better (+tune.radarLockBonus hit chance).
-function radarSupport(p) { return state.pts.some(q => q.owner === p.side && q.kind === 'radar' && q.hp > 0 && Math.hypot(q.x - p.x, q.y - p.y) < tune.radarRangeSite); }
-function fireMissile(p, e) {
+function radarSupport(p: Loose) { return state.pts.some((q: Loose) => q.owner === p.side && q.kind === 'radar' && q.hp > 0 && Math.hypot(q.x - p.x, q.y - p.y) < tune.radarRangeSite); }
+function fireMissile(p: Loose, e: Loose) {
   p.msl--; p.cd = tune.fireCooldown;
-  state.missiles.push({ x: p.x, y: p.y, h: p.h, tgt: e, side: p.side, life: tune.missileLife, hit: rng() < tune.missileHitChance + (radarSupport(p) ? tune.radarLockBonus : 0), from: p.type });
+  state.missiles.push({ x: p.x, y: p.y, h: p.h, tgt: e, side: p.side, life: tune.missileLife, hit: rng() < hitChance(tune.missileHitChance, tune.radarLockBonus, radarSupport(p)), from: p.type });
   tone(900, 0.1, 'sawtooth', 0.08, -500);
 }
-function pickAutoTarget(p) {
+function pickAutoTarget(p: Loose) {
   let best = null, bd = tune.fireRange;
   for (const e of state.planes) {
     if (e.dead || e.side === p.side || e.alt < 0.5) continue;
@@ -375,7 +309,7 @@ function pickAutoTarget(p) {
   }
   return best;
 }
-function dropBomb(p, pt) {
+function dropBomb(p: Loose, pt: Loose) {
   p.ammo--; p.bcd = tune.bombCooldown;
   boom(pt.x + (rng() - 0.5) * 70, pt.y + (rng() - 0.5) * 50, 1.1);
   tone(90, 0.4, 'square', 0.25, -40);
@@ -386,7 +320,7 @@ function dropBomb(p, pt) {
   }
   if (pt.hp <= 0) destroyPoint(pt);
 }
-function destroyPoint(pt) {
+function destroyPoint(pt: Loose) {
   const wasRed = pt.owner === 'red';
   pt.hp = 0; pt.destroyed = true; pt.owner = null; pt.cap = 0; pt.known = 'ruin'; pt.seen = true;
   for (let i = 0; i < 4; i++) boom(pt.x + (rng() - 0.5) * 120, pt.y + (rng() - 0.5) * 80, 1.6);
@@ -396,14 +330,14 @@ function destroyPoint(pt) {
 }
 
 // ---- Plane update ----------------------------------------------------------------------------
-function steer(p, ax, ay, dt) {
+function steer(p: Loose, ax: Loose, ay: Loose, dt: Loose) {
   const want = Math.atan2(ay - p.y, ax - p.x), d = angDiff(p.h, want), tr = tp(p, 'Turn') * dt;
   p.h += clamp(d, -tr, tr);
   p.v += (tp(p, 'Speed') - p.v) * Math.min(1, dt * 1.2);
   p.x += Math.cos(p.h) * p.v * dt; p.y += Math.sin(p.h) * p.v * dt;
   p.x = clamp(p.x, 10, WW - 10); p.y = clamp(p.y, 10, WH - 10);
 }
-function updatePlane(p, dt) {
+function updatePlane(p: Loose, dt: Loose) {
   const S = state;
   p.cd -= dt; p.bcd -= dt;
   if (p.mode === 'parked' || p.mode === 'rearm' || p.mode === 'queued') {
@@ -460,7 +394,7 @@ function updatePlane(p, dt) {
     else {
       ax = pt.x; ay = pt.y;
       if (Math.hypot(pt.x - p.x, pt.y - p.y) < 55) { // land: take a free parking slot
-        const used = new Set(S.planes.filter(q => !q.dead && q !== p && q.pt === pt && (q.mode === 'parked' || q.mode === 'rearm' || q.mode === 'queued')).map(q => q.slot));
+        const used = new Set(S.planes.filter((q: Loose) => !q.dead && q !== p && q.pt === pt && (q.mode === 'parked' || q.mode === 'rearm' || q.mode === 'queued')).map((q: Loose) => q.slot));
         let sl = 0; while (used.has(sl)) sl++;
         const sp = slotPos(pt, sl); p.x = sp.x; p.y = sp.y; p.h = pt.ang; p.slot = sl; p.mode = 'rearm'; p.rearm = tune.rearmTime; p.v = 0; p.arrived = false;
         if (p.side === 'blue') tone(330, 0.15, 'sine', 0.15);
@@ -470,7 +404,7 @@ function updatePlane(p, dt) {
   }
   steer(p, ax, ay, dt);
   // forward cannon on every plane: short-range strafing, unlimited rounds
-  const gdps = { fighter: tune.gunDpsFighter, bomber: tune.gunDpsBomber, scout: tune.gunDpsScout, transport: tune.gunDpsTransport }[p.type];
+  const gdps = ({ fighter: tune.gunDpsFighter, bomber: tune.gunDpsBomber, scout: tune.gunDpsScout, transport: tune.gunDpsTransport } as Loose)[p.type];
   for (const e of S.planes) {
     if (e.dead || e.side === p.side || e.alt < 0.5 || (p.side === 'blue' && !e.vis)) continue;
     if (dist(p, e) < tune.gunRange && Math.abs(angDiff(p.h, Math.atan2(e.y - p.y, e.x - p.x))) < tune.gunArc) {
@@ -487,13 +421,13 @@ function updatePlane(p, dt) {
     for (const e of S.planes) if (!e.dead && e.side !== p.side && e.type === 'fighter' && e.alt > 0.5 && dist(p, e) < tune.bomberGunRange) { hurt(e, tune.bomberGunDps * dt); if (rng() < 0.12) S.fx.push({ x: p.x, y: p.y, x2: e.x, y2: e.y, t: 0, life: 0.1, kind: 'tracer' }); }
   }
 }
-function orderMoveHere(p) { p.mode = 'move'; p.tx = p.x + Math.cos(p.h) * 80; p.ty = p.y + Math.sin(p.h) * 80; p.arrived = false; p.target = null; p.tpt = null; }
-function afterKill(p) {
+function orderMoveHere(p: Loose) { p.mode = 'move'; p.tx = p.x + Math.cos(p.h) * 80; p.ty = p.y + Math.sin(p.h) * 80; p.arrived = false; p.target = null; p.tpt = null; }
+function afterKill(p: Loose) {
   const t = state.raid.target;
   if (p.raid && t && t.owner === 'blue' && p.msl > 0) { p.mode = 'move'; p.tx = t.x; p.ty = t.y; p.arrived = false; } else orderRtb(p);
 }
 
-function updateMissiles(dt) {
+function updateMissiles(dt: Loose) {
   const S = state;
   for (const m of S.missiles) {
     m.life -= dt;
@@ -506,13 +440,13 @@ function updateMissiles(dt) {
       boom(m.x, m.y, 0.6); m.life = 0; tone(160, 0.15, 'square', 0.15, -60);
     }
   }
-  S.missiles = S.missiles.filter(m => m.life > 0);
+  S.missiles = S.missiles.filter((m: Loose) => m.life > 0);
   for (const f of S.fx) f.t += dt;
-  S.fx = S.fx.filter(f => f.t < f.life);
+  S.fx = S.fx.filter((f: Loose) => f.t < f.life);
 }
 
 // ---- Points: capture, AA, repair -------------------------------------------------------------------
-function updatePoints(dt) {
+function updatePoints(dt: Loose) {
   const S = state;
   for (const pt of S.pts) {
     pt.bombedT += dt;
@@ -529,40 +463,40 @@ function updatePoints(dt) {
 
 // ---- Enemy: raids, scrambles, scouts ---------------------------------------------------------------
 function chooseRaidTarget() {
-  const c = state.pts.filter(p => p.owner === 'blue' && p.hp > 0);
+  const c = state.pts.filter((p: Loose) => p.owner === 'blue' && p.hp > 0);
   if (!c.length) return null;
-  const w = c.map(p => (p.kind === 'radar' ? 1.5 : p.id === 'A1' ? 0.8 : 1.3)); let tot = w.reduce((a, b) => a + b, 0), r = rng() * tot;
+  const w = c.map((p: Loose) => (p.kind === 'radar' ? 1.5 : p.id === 'A1' ? 0.8 : 1.3)); let tot = w.reduce((a: Loose, b: Loose) => a + b, 0), r = rng() * tot;
   for (let i = 0; i < c.length; i++) { r -= w[i]; if (r <= 0) return c[i]; }
   return c[0];
 }
-function updateEnemy(dt) {
+function updateEnemy(dt: Loose) {
   const S = state, R = S.raid;
   if (S.t >= R.nextAt - tune.raidWarning && !R.warned) {
     R.target = chooseRaidTarget(); R.warned = true;
-    if (R.target) { S.ping = { x: R.target.x, y: R.target.y, t: tune.raidWarning + 14 }; say(`BASKIN UYARISI: ${R.target.name} hedefte!`, tune.raidWarning, '#ff6b6b'); tone(660, 0.25, 'square', 0.3); setTimeout && 0; S.flags.raidSeen = true; S.chime = 0.3; }
+    if (R.target) { S.ping = { x: R.target.x, y: R.target.y, t: tune.raidWarning + 14 }; say(`BASKIN UYARISI: ${R.target.name} hedefte!`, tune.raidWarning, '#ff6b6b'); tone(660, 0.25, 'square', 0.3); S.flags.raidSeen = true; S.chime = 0.3; }
   }
   if (S.chime > 0) { S.chime -= dt; if (S.chime <= 0) tone(880, 0.35, 'square', 0.3); }
   if (S.t >= R.nextAt && R.warned) {
     if (!R.target || R.target.owner !== 'blue' || R.target.hp <= 0) R.target = chooseRaidTarget();
-    const parked = t => S.planes.filter(p => !p.dead && p.side === 'red' && p.type === t && p.mode === 'parked');
+    const parked = (t: Loose) => S.planes.filter((p: Loose) => !p.dead && p.side === 'red' && p.type === t && p.mode === 'parked');
     const k = R.n;
     const nb = Math.min(parked('bomber').length, Math.round(tune.raidBombers0 + tune.raidGrowBombers * k));
     const nf = Math.min(Math.max(0, parked('fighter').length - tune.defenderReserve), Math.round(tune.raidFighters0 + tune.raidGrowFighters * k));
     if (!R.target) { R.nextAt = S.t + 20; }
     else if (nb + nf === 0) { R.nextAt = S.t + 10; }
     else {
-      parked('bomber').slice(0, nb).forEach(p => { orderBomb(p, R.target); });
-      parked('fighter').slice(0, nf).forEach((p, i) => { orderMove(p, R.target.x, R.target.y, i + 1); p.raid = true; p.station = tune.raidStationTime; });
-      R.n++; R.warned = false; R.nextAt = S.t + Math.max(tune.raidMinInterval, tune.raidInterval - tune.raidShrink * (R.n - 1));
+      parked('bomber').slice(0, nb).forEach((p: Loose) => { orderBomb(p, R.target); });
+      parked('fighter').slice(0, nf).forEach((p: Loose, i: Loose) => { orderMove(p, R.target.x, R.target.y, i + 1); p.raid = true; p.station = tune.raidStationTime; });
+      R.n++; R.warned = false; R.nextAt = S.t + raidGap(tune.raidInterval, tune.raidShrink, R.n - 1, tune.raidMinInterval);
       tone(300, 0.3, 'sawtooth', 0.15);
     }
   }
   if (S.ping) { S.ping.t -= dt; if (S.ping.t <= 0) S.ping = null; }
   S.aiT = (S.aiT || 0) - dt;
   if (S.aiT > 0) return; S.aiT = 0.5;
-  const blues = S.planes.filter(p => !p.dead && p.side === 'blue' && p.alt > 0.5);
-  const reds = S.planes.filter(p => !p.dead && p.side === 'red');
-  const redPts = S.pts.filter(p => p.owner === 'red' && p.hp > 0);
+  const blues = S.planes.filter((p: Loose) => !p.dead && p.side === 'blue' && p.alt > 0.5);
+  const reds = S.planes.filter((p: Loose) => !p.dead && p.side === 'red');
+  const redPts = S.pts.filter((p: Loose) => p.owner === 'red' && p.hp > 0);
   for (const p of reds) {
     if (p.type === 'fighter' && p.msl > 0) {
       if (p.mode === 'parked') { // scramble
@@ -572,8 +506,8 @@ function updateEnemy(dt) {
       } else if (p.mode === 'move' && !p.noBase) {
         let tg = null, bd = 380;
         for (const b of blues) { const d = dist(b, p); if (d < bd) { bd = d; tg = b; } }
-        if (tg && (p.raid || redPts.some(q => dist(q, tg) < tune.scrambleRange))) orderAttackAir(p, tg);
-      } else if (p.mode === 'attackAir' && !p.raid && p.target && !redPts.some(q => dist(q, p.target) < tune.scrambleRange * 1.8)) { orderRtb(p); }
+        if (tg && (p.raid || redPts.some((q: Loose) => dist(q, tg) < tune.scrambleRange))) orderAttackAir(p, tg);
+      } else if (p.mode === 'attackAir' && !p.raid && p.target && !redPts.some((q: Loose) => dist(q, p.target) < tune.scrambleRange * 1.8)) { orderRtb(p); }
     }
     if (p.type === 'scout' && p.mode === 'parked' && S.t > 8) orderMove(p, 1900 * MS, (950 + p.id * 20) * MS);
   }
@@ -582,13 +516,13 @@ function updateEnemy(dt) {
 // ---- Win / loss -------------------------------------------------------------------------------------
 function checkEnd() {
   const S = state; if (S.ended) return;
-  const blueAlive = alive('blue').length, bluePts = S.pts.filter(p => p.owner === 'blue').length, redPts = S.pts.filter(p => p.owner === 'red').length;
+  const blueAlive = alive('blue').length, bluePts = S.pts.filter((p: Loose) => p.owner === 'blue').length, redPts = S.pts.filter((p: Loose) => p.owner === 'red').length;
   if (redPts === 0) { S.ended = true; S.gained = 'ZAFER: rakibin tüm stratejik noktaları gitti'; scene = 'results'; tone(523, 0.6, 'triangle', 0.3, 300); }
   else if (blueAlive === 0 || bluePts === 0) { S.ended = true; S.gained = blueAlive === 0 ? 'YENİLGİ: tüm uçaklar düştü' : 'YENİLGİ: tüm stratejik noktalar kaybedildi'; scene = 'over'; tone(180, 0.8, 'sawtooth', 0.3, -100); }
 }
 
 // ---- Main update ------------------------------------------------------------------------------------
-function updatePlay(dt) {
+function updatePlay(dt: Loose) {
   const S = state;
   S.t += dt;
   // camera
@@ -600,9 +534,9 @@ function updatePlay(dt) {
   if (mouse.in && mouse.moved && !mouse.drag) { if (mouse.x < 8) mx -= 1; if (mouse.x > W - 8) mx += 1; if (mouse.y < 8) my -= 1; if (mouse.y > H - 8) my += 1; }
   cam.x += mx * sp; cam.y += my * sp / TILT; clampCam();
   // keys
-  const selType = t => { S.sel = new Set(alive('blue').filter(p => p.type === t).map(p => p.id)); if (S.sel.size) tone(600, 0.05, 'square', 0.1); };
+  const selType = (t: Loose) => { S.sel = new Set(alive('blue').filter((p: Loose) => p.type === t).map((p: Loose) => p.id)); if (S.sel.size) tone(600, 0.05, 'square', 0.1); };
   if (pressed('Digit1')) selType('fighter'); if (pressed('Digit2')) selType('bomber'); if (pressed('Digit3')) selType('scout'); if (pressed('Digit4')) selType('transport');
-  if (pressed('KeyQ')) S.sel = new Set(alive('blue').map(p => p.id));
+  if (pressed('KeyQ')) S.sel = new Set(alive('blue').map((p: Loose) => p.id));
   if (pressed('KeyR')) cmdRtb();
   if (pressed('Space')) centerOnSel();
   // sim
@@ -610,14 +544,14 @@ function updatePlay(dt) {
   for (const p of S.planes) if (!p.dead) updatePlane(p, dt);
   updateMissiles(dt); updatePoints(dt); updateEnemy(dt);
   if (S.alert) { S.alert.t -= dt; if (S.alert.t <= 0) S.alert = null; }
-  for (const id of [...S.sel]) if (!S.planes.find(p => p.id === id && !p.dead)) S.sel.delete(id);
+  for (const id of [...S.sel]) if (!S.planes.find((p: Loose) => p.id === id && !p.dead)) S.sel.delete(id);
   S.score = S.captured * 150 + S.destroyed * 100 + S.kills * 25;
   checkEnd();
 }
 function cmdRtb() { for (const p of selectedPlanes()) if (p.mode !== 'parked' && p.mode !== 'rearm' && p.mode !== 'queued' && p.type !== undefined) orderRtb(p); state.flags.ordered = true; }
 function centerOnSel() {
   const s = selectedPlanes(), a = s.length ? s : alive('blue'); if (!a.length) return;
-  cam.x = a.reduce((t, p) => t + p.x, 0) / a.length; cam.y = a.reduce((t, p) => t + p.y, 0) / a.length; clampCam();
+  cam.x = a.reduce((t: Loose, p: Loose) => t + p.x, 0) / a.length; cam.y = a.reduce((t: Loose, p: Loose) => t + p.y, 0) / a.length; clampCam();
 }
 
 // ---- Drawing: world ------------------------------------------------------------------------------------
@@ -627,12 +561,12 @@ function drawTerrain() {
   const g = ctx.createLinearGradient(0, 0, 0, H * 0.55); g.addColorStop(0, 'rgba(190,205,215,0.40)'); g.addColorStop(1, 'rgba(190,205,215,0)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H * 0.55); // distance haze: the far side of the map is softer
 }
-function box(bx, by, w, d, hh, top, side) { // an extruded block seen from the camera
+function box(bx: Loose, by: Loose, w: Loose, d: Loose, hh: Loose, top: Loose, side: Loose) { // an extruded block seen from the camera
   const z = cam.z * 1.0, tw = w * z, td = d * z * TILT, th = hh * z;
   ctx.fillStyle = side; ctx.fillRect(bx - tw / 2, by - th + td / 2, tw, th);
   ctx.fillStyle = top; ctx.fillRect(bx - tw / 2, by - th - td / 2, tw, td);
 }
-function drawPointArt(pt, px, py, z, owner, destroyed, tms) {
+function drawPointArt(pt: Loose, px: Loose, py: Loose, z: Loose, owner: Loose, destroyed: Loose, tms: Loose) {
   const col = sideCol(owner), dk = sideCol(owner, true);
   ctx.save(); ctx.translate(px, py); ctx.scale(z, z * TILT); ctx.rotate(pt.ang);
   if (pt.kind === 'air') {
@@ -647,7 +581,7 @@ function drawPointArt(pt, px, py, z, owner, destroyed, tms) {
     ctx.strokeStyle = dk; ctx.lineWidth = 3; ctx.stroke();
   }
   ctx.restore();
-  const c = Math.cos(pt.ang), s = Math.sin(pt.ang), at = (lx, ly) => [px + (lx * c - ly * s) * z, py + (lx * s + ly * c) * z * TILT];
+  const c = Math.cos(pt.ang), s = Math.sin(pt.ang), at = (lx: Loose, ly: Loose) => [px + (lx * c - ly * s) * z, py + (lx * s + ly * c) * z * TILT];
   if (destroyed) { for (const [lx, ly, w] of [[-120, 130, 26], [-60, 120, 18], [50, -60, 14]]) { const [bx, by] = at(lx, ly); box(bx, by, w, w * 0.8, 5, '#2b2723', '#1d1a17'); } return; }
   if (pt.kind === 'air') {
     for (const lx of [-130, -85, -40]) { const [bx, by] = at(lx, 168); box(bx, by, 36, 30, 18, dk, '#6a727c'); }
@@ -663,14 +597,14 @@ function drawPointArt(pt, px, py, z, owner, destroyed, tms) {
     ctx.beginPath(); ctx.moveTo(mx, my - 44 * z); ctx.lineTo(mx + 14 * z * Math.sign(Math.cos(a) || 1), my - 58 * z); ctx.stroke();
   }
 }
-function drawPoints(S) {
+function drawPoints(S: Loose) {
   ctx.save();
   for (const pt of S.pts) {
     const owner = pt.vis ? (pt.destroyed ? null : pt.owner) : (pt.known === 'ruin' ? null : pt.known);
     const col = pt.seen ? sideCol(owner) : COL.neu;
     // border polygon
     ctx.save(); ctx.transform(cam.z, 0, 0, cam.z * TILT, W / 2 - cam.x * cam.z, H / 2 - cam.y * cam.z * TILT);
-    ctx.beginPath(); pt.poly.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath();
+    ctx.beginPath(); pt.poly.forEach(([x, y]: Loose, i: Loose) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath();
     ctx.globalAlpha = 0.10; ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 0.95; ctx.strokeStyle = col; ctx.lineWidth = 3.5 / cam.z; ctx.stroke();
     if (isWeak(pt) && pt.vis) { ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 6 / cam.z; ctx.setLineDash([14 / cam.z, 10 / cam.z]); ctx.beginPath(); ctx.ellipse(pt.x, pt.y, 130, 130, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
     if (false) { ctx.strokeStyle = COL.blue; ctx.lineWidth = 7 / cam.z; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.ellipse(pt.x, pt.y, 130, 130, -Math.PI / 2, -Math.PI / 2, -Math.PI / 2 + pt.cap / 100 * Math.PI * 2); ctx.stroke(); }
@@ -691,8 +625,8 @@ function drawPoints(S) {
   }
   ctx.restore();
 }
-let fogC = null;
-function drawFog(S) {
+let fogC: Loose = null;
+function drawFog(S: Loose) {
   if (!fogC) { fogC = document.createElement('canvas'); fogC.width = W; fogC.height = H; }
   const f = fogC.getContext('2d'); f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, W, H);
   f.fillStyle = 'rgba(6,16,26,0.45)'; f.fillRect(0, 0, W, H); f.globalCompositeOperation = 'destination-out';
@@ -706,9 +640,9 @@ function drawFog(S) {
   for (const s of S.srcs) if (s.ring) { ctx.beginPath(); ctx.ellipse(sxOf(s.x), syOf(s.y), s.r * cam.z, s.r * cam.z * TILT, 0, 0, 6.28); ctx.stroke(); }
   ctx.restore();
 }
-function planeScreen(p) { return [sxOf(p.x), syOf(p.y) - liftPx(p)]; }
-function drawPlanes(S) {
-  const sc = iconSc(), list = S.planes.filter(p => !p.dead && (p.side === 'blue' || p.vis)).sort((a, b) => a.y - b.y);
+function planeScreen(p: Loose) { return [sxOf(p.x), syOf(p.y) - liftPx(p)]; }
+function drawPlanes(S: Loose) {
+  const sc = iconSc(), list = S.planes.filter((p: Loose) => !p.dead && (p.side === 'blue' || p.vis)).sort((a: Loose, b: Loose) => a.y - b.y);
   for (const p of list) drawPlane(p.type, p.side, sxOf(p.x) + 3 + p.alt * 6, syOf(p.y) + 2 + p.alt * 4, p.h, sc, 1, true);
   for (const p of list) {
     const [x, y] = planeScreen(p);
@@ -725,7 +659,7 @@ function drawPlanes(S) {
     text(lab, x, y - 30, 12, '#fff', 'center', true);
   }
 }
-function drawFx(S) {
+function drawFx(S: Loose) {
   for (const m of S.missiles) {
     const x = sxOf(m.x), y = syOf(m.y) - 18, tx = sxOf(m.x - Math.cos(m.h) * 28), ty = syOf(m.y - Math.sin(m.h) * 28) - 18;
     ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y); ctx.stroke();
@@ -743,13 +677,13 @@ function drawFx(S) {
 }
 
 // ---- Drawing: UI ---------------------------------------------------------------------------------------
-function panel(x, y, w, h, a = 0.72) { ctx.fillStyle = `rgba(8,18,28,${a})`; ctx.fillRect(x, y, w, h); ctx.strokeStyle = 'rgba(120,200,230,0.45)'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); }
-function button(x, y, w, h, label, act, on = false) {
+function panel(x: Loose, y: Loose, w: Loose, h: Loose, a = 0.72) { ctx.fillStyle = `rgba(8,18,28,${a})`; ctx.fillRect(x, y, w, h); ctx.strokeStyle = 'rgba(120,200,230,0.45)'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); }
+function button(x: Loose, y: Loose, w: Loose, h: Loose, label: Loose, act: Loose, on = false) {
   ctx.fillStyle = on ? 'rgba(40,110,130,0.9)' : 'rgba(20,45,60,0.9)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = 'rgba(120,200,230,0.7)'; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   text(label, x + w / 2, y + h / 2 + 1, 12, '#e8f6ff', 'center', true); ui.buttons.push({ x, y, w, h, act });
 }
-const wx2mm = (wx, wy) => [MM.x + wx / WW * MM.w, MM.y + wy / WH * MM.h];
-function drawMini(S) {
+const wx2mm = (wx: Loose, wy: Loose) => [MM.x + wx / WW * MM.w, MM.y + wy / WH * MM.h];
+function drawMini(S: Loose) {
   panel(MM.x - 3, MM.y - 3, MM.w + 6, MM.h + 6, 0.85);
   ctx.save(); ctx.beginPath(); ctx.rect(MM.x, MM.y, MM.w, MM.h); ctx.clip();
   ctx.drawImage(terr, MM.x, MM.y, MM.w, MM.h); ctx.fillStyle = 'rgba(5,15,25,0.35)'; ctx.fillRect(MM.x, MM.y, MM.w, MM.h);
@@ -769,15 +703,15 @@ function drawMini(S) {
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); c.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.stroke();
   ctx.restore();
 }
-function statusOf(p) {
+function statusOf(p: Loose) {
   if (p.dead) return 'DÜŞTÜ';
-  return { parked: 'HAZIR', queued: 'KALKIŞ SIRASI', drop: 'BİRLİK İNDİR', rearm: 'İKMAL', move: p.arrived ? 'DEVRİYE' : 'GİDİYOR', attackAir: 'SALDIRI', bomb: 'BOMBALAMA', rtb: 'İNİŞE DÖN' }[p.mode] || '';
+  return ({ parked: 'HAZIR', queued: 'KALKIŞ SIRASI', drop: 'BİRLİK İNDİR', rearm: 'İKMAL', move: p.arrived ? 'DEVRİYE' : 'GİDİYOR', attackAir: 'SALDIRI', bomb: 'BOMBALAMA', rtb: 'İNİŞE DÖN' } as Loose)[p.mode] || '';
 }
-function drawHUD(S) {
+function drawHUD(S: Loose) {
   ui = { cards: [], buttons: [] };
   // top left
-  panel(10, 10, 360, 30); const pts = S.pts.filter(p => p.owner === 'blue').length, rp = S.pts.filter(p => p.owner === 'red').length;
-  text(`SÜRE ${fmtTime(S.t)}   FİLO ${alive('blue').length}/${S.planes.filter(p => p.side === 'blue').length}   NOKTA ${pts}   DÜŞMAN ${rp}`, 20, 26, 14, '#e8f6ff', 'left', true);
+  panel(10, 10, 360, 30); const pts = S.pts.filter((p: Loose) => p.owner === 'blue').length, rp = S.pts.filter((p: Loose) => p.owner === 'red').length;
+  text(`SÜRE ${fmtTime(S.t)}   FİLO ${alive('blue').length}/${S.planes.filter((p: Loose) => p.side === 'blue').length}   NOKTA ${pts}   DÜŞMAN ${rp}`, 20, 26, 14, '#e8f6ff', 'left', true);
   // next raid timer
   const nr = Math.max(0, S.raid.nextAt - S.t); panel(10, 44, 360, 22, 0.55);
   text(S.raid.warned ? `BASKIN GELİYOR: ${Math.ceil(nr)} sn` : `Sonraki baskın: ${fmtTime(nr)}`, 20, 55, 13, S.raid.warned ? '#ff8a8a' : '#b8d8e8', 'left', S.raid.warned);
@@ -792,10 +726,10 @@ function drawHUD(S) {
   const by = ry + 160;
   button(rx + 8, by, 74, 20, '1 AVCI', 'sel1'); button(rx + 86, by, 74, 20, '2 BOMBA', 'sel2'); button(rx + 164, by, 74, 20, '3 KEŞİF', 'sel3');
   button(rx + 8, by + 24, 74, 20, '4 NAKLİYE', 'sel4'); button(rx + 86, by + 24, 74, 20, 'R DÖN', 'rtb'); button(rx + 164, by + 24, 74, 20, 'P DURAK', 'pause');
-  button(rx + 8, by + 48, 230, 20, muted ? 'M SES: KAPALI' : 'M SES: AÇIK', 'mute');
+  button(rx + 8, by + 48, 230, 20, isMuted() ? 'M SES: KAPALI' : 'M SES: AÇIK', 'mute');
   // roster cards
-  const mine = S.planes.filter(p => p.side === 'blue');
-  mine.forEach((p, i) => {
+  const mine = S.planes.filter((p: Loose) => p.side === 'blue');
+  mine.forEach((p: Loose, i: Loose) => {
     const x = 10 + i * 92, y = H - 74, w = 88, h = 64, sel = S.sel.has(p.id);
     ctx.fillStyle = p.dead ? 'rgba(30,10,10,0.7)' : 'rgba(8,24,36,0.82)'; ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = sel ? '#d6ff6a' : p.dead ? '#663' : 'rgba(120,200,230,0.5)'; ctx.lineWidth = sel ? 2 : 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
@@ -803,7 +737,7 @@ function drawHUD(S) {
     text(`${TNAME[p.type]} ${p.num}`.replace('BOMBARDIMAN', 'BOMBA'), x + 80, y + 10, 12, '#e8f6ff', 'right', true);
     text(statusOf(p), x + 5, y + 54, 11.5, p.dead ? '#ff8a8a' : p.mode === 'rtb' ? '#ffe27a' : p.mode === 'rearm' ? '#9dffb0' : '#b8d8e8', 'left', true);
     if (!p.dead) {
-      const pips = (n, max, yy, col) => { const pw = Math.min(8, 56 / max - 1); for (let a = 0; a < max; a++) { ctx.fillStyle = a < n ? col : 'rgba(255,255,255,0.15)'; ctx.fillRect(x + 28 + a * (pw + 1.5), yy, pw, 5); } };
+      const pips = (n: Loose, max: Loose, yy: Loose, col: Loose) => { const pw = Math.min(8, 56 / max - 1); for (let a = 0; a < max; a++) { ctx.fillStyle = a < n ? col : 'rgba(255,255,255,0.15)'; ctx.fillRect(x + 28 + a * (pw + 1.5), yy, pw, 5); } };
       if (p.type === 'fighter') pips(p.msl, tune.missilesPerPlane, y + 17, p.msl <= 0 ? '#ff9a50' : '#d6ff6a'); // missiles: fighters only
       if (p.type === 'bomber') pips(p.ammo, tune.bomberAmmo, y + 25, p.ammo <= 1 ? '#ff9a50' : '#ffd060'); // bombs
       else if (p.type === 'transport') text(p.troops ? 'birlik: dolu' : 'birlik: boş', x + 28, y + 31, 11, p.troops ? '#d6ff6a' : '#ffb070', 'left');
@@ -823,14 +757,14 @@ function drawHUD(S) {
 }
 
 // ---- Mouse ----------------------------------------------------------------------------------------------
-function mpos(e) { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; }
-const inMM = (x, y) => x >= MM.x && x <= MM.x + MM.w && y >= MM.y && y <= MM.y + MM.h;
-function uiAction(a) {
-  if (a === 'sel1') { state.sel = new Set(alive('blue').filter(p => p.type === 'fighter').map(p => p.id)); }
-  else if (a === 'sel2') { state.sel = new Set(alive('blue').filter(p => p.type === 'bomber').map(p => p.id)); }
-  else if (a === 'sel3') { state.sel = new Set(alive('blue').filter(p => p.type === 'scout').map(p => p.id)); }
-  else if (a === 'sel4') { state.sel = new Set(alive('blue').filter(p => p.type === 'transport').map(p => p.id)); }
-  else if (a === 'rtb') cmdRtb(); else if (a === 'pause') scene = 'pause'; else if (a === 'mute') setMuted(!muted);
+function mpos(e: Loose) { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; }
+const inMM = (x: Loose, y: Loose) => x >= MM.x && x <= MM.x + MM.w && y >= MM.y && y <= MM.y + MM.h;
+function uiAction(a: Loose) {
+  if (a === 'sel1') { state.sel = new Set(alive('blue').filter((p: Loose) => p.type === 'fighter').map((p: Loose) => p.id)); }
+  else if (a === 'sel2') { state.sel = new Set(alive('blue').filter((p: Loose) => p.type === 'bomber').map((p: Loose) => p.id)); }
+  else if (a === 'sel3') { state.sel = new Set(alive('blue').filter((p: Loose) => p.type === 'scout').map((p: Loose) => p.id)); }
+  else if (a === 'sel4') { state.sel = new Set(alive('blue').filter((p: Loose) => p.type === 'transport').map((p: Loose) => p.id)); }
+  else if (a === 'rtb') cmdRtb(); else if (a === 'pause') scene = 'pause'; else if (a === 'mute') setMuted(!isMuted());
 }
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('mousemove', e => { const m = mpos(e); mouse.x = m.x; mouse.y = m.y; mouse.in = true; mouse.moved = true; if (mouse.drag && Math.hypot(m.x - mouse.drag.x0, m.y - mouse.drag.y0) > 6) mouse.drag.box = true; });
@@ -855,7 +789,7 @@ addEventListener('mouseup', e => {
   const m = mpos(e), d = mouse.drag; mouse.drag = null; const S = state;
   for (const b of ui.buttons) if (m.x >= b.x && m.x <= b.x + b.w && m.y >= b.y && m.y <= b.y + b.h) { uiAction(b.act); return; }
   for (const c of ui.cards) if (m.x >= c.x && m.x <= c.x + c.w && m.y >= c.y && m.y <= c.y + c.h) { if (!c.dead) { if (e.shiftKey) S.sel.has(c.id) ? S.sel.delete(c.id) : S.sel.add(c.id); else S.sel = new Set([c.id]); } return; }
-  const own = S.planes.filter(p => !p.dead && p.side === 'blue');
+  const own = S.planes.filter((p: Loose) => !p.dead && p.side === 'blue');
   if (d.box) {
     const x0 = Math.min(d.x0, m.x), x1 = Math.max(d.x0, m.x), y0 = Math.min(d.y0, m.y), y1 = Math.max(d.y0, m.y);
     if (!e.shiftKey) S.sel = new Set();
@@ -872,12 +806,12 @@ function drawWorld() {
   const S = state; drawTerrain(); drawPoints(S); drawFog(S); drawPlanes(S); drawFx(S);
 }
 function drawEdgeVignette() { const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.55, W / 2, H / 2, H * 1.0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.38)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
-const scenes = {
+const scenes: Loose = {
   figures: {
-    update(dt) { state.t += dt; },
+    update(dt: Loose) { state.t += dt; },
     draw() {
       clear('#1c2a30'); text('FİGÜRLER', W / 2, 36, 28, '#fff', 'center', true);
-      const names = { fighter: 'AVCI', bomber: 'BOMBARDIMAN', scout: 'KEŞİF', transport: 'NAKLİYE' };
+      const names: Loose = { fighter: 'AVCI', bomber: 'BOMBARDIMAN', scout: 'KEŞİF', transport: 'NAKLİYE' };
       ['blue', 'red'].forEach((side, r) => TYPES.forEach((t, i) => {
         const x = 120 + i * 190, y = 150 + r * 190; ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(x - 90, y - 60, 180, 150);
         drawPlane(t, side, x + 6, y + 6, -0.35, 3, 1, true); drawPlane(t, side, x, y, -0.35, 3);
@@ -907,7 +841,7 @@ const scenes = {
     },
   },
   play: {
-    update(dt) {
+    update(dt: Loose) {
       if (pressed('KeyP') || pressed('Escape')) { scene = 'pause'; return; }
       updatePlay(dt);
     },
@@ -939,10 +873,10 @@ const scenes = {
 
 // ---- Loop: fixed step, frame time clamped ---------------------------------------------
 function step() {
-  if (pressed('KeyM')) { setMuted(!muted); hit.delete('KeyM'); }
+  if (pressed('KeyM')) { setMuted(!isMuted()); hit.delete('KeyM'); }
   scenes[scene].update(STEP); hit.clear();
 }
-let last, acc = 0, ALPHA = 1;
+let last: Loose, acc = 0, ALPHA = 1;
 function tick() {
   const now = clock.now();
   acc += Math.min(now - last, 0.25); last = now;
@@ -954,7 +888,7 @@ function drawFrame() { scenes[scene].draw(); }
 function frame() { tick(); requestAnimationFrame(frame); }
 function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
 
-window.game = {
+install({
   get scene() { return scene; },
   get state() { return state; },
   press(code) { hit.add(code); },
@@ -964,7 +898,7 @@ window.game = {
     for (let i = 0; i < n; i++) step();
     if (draw) { ALPHA = alpha; drawFrame(); }
   },
-};
+});
 
 reset();
 scene = params.get('scene') || 'title';
