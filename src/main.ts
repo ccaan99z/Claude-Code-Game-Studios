@@ -5,7 +5,8 @@ import { params, clock, install, seedFrom } from './hook';
 import { W, H, FONT, PIXEL, canvas, ctx, clear, text } from './screen';
 import { down, hit, pressed } from './input';
 import { isMuted, setMuted, tone, startAudio } from './audio';
-import { rng, setSeed, clamp, dist, angDiff, fmtTime, isSoftened, hitChance, nextLaunchSlot, raidGap, segmentBlocked } from './game/rules';
+import { rng, setSeed, clamp, dist, angDiff, fmtTime, isSoftened, hitChance, nextLaunchSlot, raidGap } from './game/rules';
+import { coastX, losBlocked, makeHeightGrid, sampleHeight } from './game/terrain';
 import type { Loose } from './game/types';
 
 const STEP = 1 / 60;
@@ -42,13 +43,24 @@ for (const d of POINT_DEFS) { d.x = Math.round(d.x * MS); d.y = Math.round(d.y *
 // scout sees past a ridge. Hills are only scenery. Both in the map's base units, scaled like the points.
 const MOUNTAINS = [
   { x: 1300, y: 1500, r: 140 }, { x: 2050, y: 1250, r: 150 }, { x: 2250, y: 600, r: 160 }, { x: 800, y: 900, r: 150 },
-  { x: 2800, y: 1650, r: 170 }, { x: 1500, y: 2050, r: 160 }, { x: 1200, y: 350, r: 140 }, { x: 2900, y: 1000, r: 120 },
+  { x: 2800, y: 1650, r: 170 }, { x: 1500, y: 2050, r: 160 }, { x: 1200, y: 350, r: 140 }, { x: 2900, y: 1000, r: 120 }, { x: 2600, y: 300, r: 130 }, { x: 2850, y: 420, r: 140 }, { x: 3050, y: 650, r: 150 },
+  { x: 1900, y: 2250, r: 150 }, { x: 2200, y: 2300, r: 160 }, { x: 2500, y: 2200, r: 150 }, { x: 500, y: 1100, r: 130 }, { x: 650, y: 700, r: 140 },
 ].map(m => ({ x: m.x * MS, y: m.y * MS, r: m.r * MS }));
 const HILLS = [
   { x: 600, y: 1300, r: 90 }, { x: 1450, y: 800, r: 80 }, { x: 1900, y: 1650, r: 100 }, { x: 2500, y: 900, r: 85 },
   { x: 3000, y: 1350, r: 90 }, { x: 400, y: 600, r: 100 }, { x: 1000, y: 2200, r: 85 }, { x: 2300, y: 2000, r: 95 },
   { x: 1750, y: 300, r: 70 }, { x: 2650, y: 2150, r: 80 }, { x: 700, y: 1750, r: 70 }, { x: 1900, y: 1000, r: 65 },
 ].map(m => ({ x: m.x * MS, y: m.y * MS, r: m.r * MS }));
+/** The ground: a height grid made once from the mountains, the hills, the river valley and the flat ground around the points. */
+const RIVER_X = (y: number): number => 1180 * MS + Math.sin(y / 330) * 110 + Math.sin(y / 140) * 30;
+const GRID = makeHeightGrid({
+  w: WW, h: WH, cell: 8, seed: 11, riverX: RIVER_X,
+  massifs: [...MOUNTAINS.map(m => ({ ...m, peak: 0.95 })), ...HILLS.map(m => ({ ...m, peak: 0.3 }))],
+  flat: POINT_DEFS.map(p => ({ x: p.x, y: p.y, r: 190 * MS })),
+});
+const heightFn = (x: number, y: number): number => sampleHeight(GRID, x, y);
+/** How high each plane type flies above the plain: low flyers hide behind ridges, high ones see over them. */
+const flyHeight = (p: Loose): number => (p.alt > 0.3 ? tune[p.type + 'Height'] : 0.02);
 
 // ---- Silhouettes (nose to +x; half outlines mirrored) ---------------------------------------
 const HALF: Loose = {
@@ -91,7 +103,7 @@ function clampCam() {
   cam.y = WH <= hh * 2 ? WH / 2 : clamp(cam.y, hh, WH - hh);
 }
 const iconSc = () => tune.iconScale * (0.55 + cam.z * 0.8);
-const liftPx = (p: Loose) => p.alt * 22 * (0.6 + cam.z * 0.6);
+const liftPx = (p: Loose) => p.alt * (8 + 26 * tune[p.type + 'Height']) * (0.6 + cam.z * 0.6);
 
 // ---- Terrain texture (drawn once, world space; the projection is affine so it is one drawImage) -
 let terr: Loose = null;
@@ -130,7 +142,7 @@ function buildTerrain() {
   const P = Object.fromEntries(POINT_DEFS.map(p => [p.id, p]));
   road(P.A1, P.R1, 40); road(P.R1, P.A2, -80); road(P.A2, P.A3, 90); road(P.A2, P.R2, -60); road(P.R2, P.A4, 70); road(P.A3, P.A4, -50);
   // river
-  const rv: Loose = []; for (let y = -60; y <= WH + 60; y += 120) rv.push([1180 * MS + Math.sin(y / 330) * 110 + Math.sin(y / 140) * 30, y]);
+  const rv: Loose = []; for (let y = -60; y <= WH + 60; y += 120) rv.push([RIVER_X(y), y]);
   const rpath = () => { g.beginPath(); g.moveTo(rv[0][0], rv[0][1]); for (let i = 1; i < rv.length - 1; i++) g.quadraticCurveTo(rv[i][0], rv[i][1], (rv[i][0] + rv[i + 1][0]) / 2, (rv[i][1] + rv[i + 1][1]) / 2); };
   g.lineCap = 'round'; g.lineJoin = 'round';
   g.strokeStyle = '#cbbf8e'; g.lineWidth = 70; rpath(); g.stroke();
@@ -145,21 +157,41 @@ function buildTerrain() {
       g.fillStyle = r() < 0.6 ? '#a9503c' : '#7a5a46'; g.beginPath(); g.moveTo(hx - 2, hy + d * 0.5); g.lineTo(hx + w / 2, hy - 5); g.lineTo(hx + w + 2, hy + d * 0.5); g.closePath(); g.fill();
     }
   }
-  // hills and mountains, drawn last so they stand on the fields: a ground shadow, a dark base, a lit left face,
-  // a darker right face (light from the upper left) and, on mountains, a snow cap.
-  const relief = (m: { x: number; y: number; r: number }, tall: number, snow: boolean) => {
-    const px = m.x, py = m.y - m.r * tall, rr = m.r;
-    g.fillStyle = 'rgba(20,25,10,0.28)'; g.beginPath(); g.ellipse(m.x + rr * 0.18, m.y + rr * 0.12, rr * 1.05, rr * 0.62, 0, 0, 6.28); g.fill();
-    const j = (a: number) => 1 + (r() - 0.5) * 0.18 + 0 * a;
-    const L = [m.x - rr * j(0), m.y + rr * 0.1 * j(1)], R = [m.x + rr * j(2), m.y + rr * 0.1 * j(3)], B = [m.x + rr * 0.1 * j(4), m.y + rr * 0.5 * j(5)];
-    g.fillStyle = snow ? '#6b6252' : '#6d8a4f'; g.beginPath(); g.moveTo(L[0], L[1]); g.lineTo(B[0], B[1]); g.lineTo(R[0], R[1]); g.lineTo(px, py); g.closePath(); g.fill();
-    g.fillStyle = snow ? '#b8ab94' : '#8fae63'; g.beginPath(); g.moveTo(L[0], L[1]); g.lineTo(B[0], B[1]); g.lineTo(px, py); g.closePath(); g.fill();
-    g.fillStyle = snow ? '#8a7f6a' : '#5f7d44'; g.beginPath(); g.moveTo(R[0], R[1]); g.lineTo(B[0], B[1]); g.lineTo(px, py); g.closePath(); g.fill();
-    g.strokeStyle = 'rgba(40,30,15,0.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(px, py); g.lineTo(B[0], B[1]); g.moveTo(px, py); g.lineTo(m.x - rr * 0.45, m.y + rr * 0.3); g.moveTo(px, py); g.lineTo(m.x + rr * 0.5, m.y + rr * 0.3); g.stroke();
-    if (snow) { g.fillStyle = '#f0f3f6'; g.beginPath(); g.moveTo(px, py); g.lineTo(px - rr * 0.22, py + rr * 0.3); g.lineTo(px - rr * 0.06, py + rr * 0.24); g.lineTo(px + rr * 0.08, py + rr * 0.34); g.lineTo(px + rr * 0.22, py + rr * 0.28); g.closePath(); g.fill(); }
-  };
-  for (const h of HILLS) relief(h, 0.35, false);
-  for (const m of MOUNTAINS) relief(m, 0.95, true);
+  // The ground from the height grid, drawn last so it lies over the fields: the sea and a sandy shore, forest on the
+  // low slopes, bare rock higher up, snow on the peaks, hill-shading (light from the upper left) and fine red contour lines.
+  const CELL = GRID.cell, gw = GRID.gw, gh = GRID.gh, hmap = GRID.data;
+  const small = document.createElement('canvas'); small.width = gw; small.height = gh;
+  const sg = small.getContext('2d') as CanvasRenderingContext2D, img = sg.createImageData(gw, gh), px = img.data;
+  const LX = -0.5, LY = -0.6, LZ = 0.62, LN = Math.hypot(LX, LY, LZ), flat = LZ / LN, Z = 210;
+  const smooth = (v: number, e0: number, e1: number) => { const t = clamp((v - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+  const at = (x: number, y: number) => hmap[clamp(y, 0, gh - 1) * gw + clamp(x, 0, gw - 1)];
+  const mix = (c: number[], t: number, to: number[]) => [c[0] + (to[0] - c[0]) * t, c[1] + (to[1] - c[1]) * t, c[2] + (to[2] - c[2]) * t];
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+    const o = (y * gw + x) * 4, wx = (x + 0.5) * CELL, wy = (y + 0.5) * CELL, shore = wx - coastX(wy, WW);
+    if (shore < 0) { // the sea: deeper blue the further from the coast, a pale edge at the beach
+      const depth = clamp(-shore / 240, 0, 1), c = mix([54, 128, 150], depth, [12, 36, 52]);
+      const wave = 0.5 + 0.5 * Math.sin(wx / 70 + wy / 45 + depth * 6), k = depth > 0.04 ? 1 : 0.8;
+      px[o] = c[0] + wave * 8; px[o + 1] = c[1] + wave * 10; px[o + 2] = c[2] + wave * 12; px[o + 3] = Math.round(255 * k);
+      continue;
+    }
+    const h = hmap[y * gw + x];
+    let r8 = 0, g8 = 0, b8 = 0, al = 0;
+    if (shore < 70) { const k = 1 - shore / 70; r8 = 214; g8 = 200; b8 = 156; al = 0.85 * k; } // the beach
+    const forest = smooth(h, 0.035, 0.18) * (1 - smooth(h, 0.36, 0.55)) * 0.7, rock = smooth(h, 0.4, 0.75) * 0.7, snow = smooth(h, 0.74, 0.95) * 0.92;
+    const layer = (cr: number, cg: number, cb: number, k: number) => { if (k <= 0) return; const t = k / (al + k); r8 = r8 * (1 - t) + cr * t; g8 = g8 * (1 - t) + cg * t; b8 = b8 * (1 - t) + cb * t; al = Math.max(al, k); };
+    layer(38, 82, 52, forest); layer(132, 124, 108, rock); layer(236, 243, 250, snow);
+    if (h > 0.003) {
+      const hx = (at(x + 1, y) - at(x - 1, y)) / (2 * CELL), hy = (at(x, y + 1) - at(x, y - 1)) / (2 * CELL);
+      const nl = Math.hypot(hx * Z, hy * Z, 1), d = (-hx * Z * LX / nl + -hy * Z * LY / nl + LZ / nl) / LN - flat;
+      if (d < 0) { const k = Math.min(0.5, -d * 1.8); r8 *= 1 - k; g8 *= 1 - k; b8 *= 1 - k; al = Math.max(al, k); }
+      else { const k = Math.min(0.45, d * 2.2); r8 += (255 - r8) * k; g8 += (255 - g8) * k; b8 += (255 - b8) * k; al = Math.max(al, k * 0.9); }
+      const lv = Math.floor(h * 8);
+      if (lv > 0 && (Math.floor(at(x + 1, y) * 8) !== lv || Math.floor(at(x, y + 1) * 8) !== lv)) { r8 = r8 * 0.55 + 150 * 0.45; g8 = g8 * 0.55 + 70 * 0.45; b8 = b8 * 0.55 + 58 * 0.45; al = Math.max(al, 0.32); }
+    }
+    px[o] = r8; px[o + 1] = g8; px[o + 2] = b8; px[o + 3] = Math.round(al * 255);
+  }
+  sg.putImageData(img, 0, 0);
+  g.imageSmoothingEnabled = true; g.drawImage(small, 0, 0, WW, WH);
   terr = c;
 }
 
@@ -214,13 +246,13 @@ function say(msg: Loose, t = 5, col = '#ffe27a') { state.alert = { text: msg, t,
 // ---- Visibility ---------------------------------------------------------------------------
 function computeVision() {
   const S = state, srcs: Loose = [];
-  for (const pt of S.pts) if (pt.owner === 'blue' && pt.hp > 0) srcs.push({ x: pt.x, y: pt.y, r: pt.kind === 'air' ? tune.radarRangeAirfield : tune.radarRangeSite, ring: true, ground: true });
-  for (const p of S.planes) if (!p.dead && p.side === 'blue' && p.alt > 0.5) srcs.push({ x: p.x, y: p.y, r: p.type === 'scout' ? tune.radarRangeScout : tune.sightRange, ring: p.type === 'scout' });
+  for (const pt of S.pts) if (pt.owner === 'blue' && pt.hp > 0) srcs.push({ x: pt.x, y: pt.y, r: pt.kind === 'air' ? tune.radarRangeAirfield : tune.radarRangeSite, ring: true, h: 0.05 });
+  for (const p of S.planes) if (!p.dead && p.side === 'blue' && p.alt > 0.5) srcs.push({ x: p.x, y: p.y, r: p.type === 'scout' ? tune.radarRangeScout : tune.sightRange, ring: p.type === 'scout', h: flyHeight(p) });
   S.srcs = srcs;
-  const see = (x: Loose, y: Loose) => { for (const s of srcs) if ((x - s.x) ** 2 + (y - s.y) ** 2 <= s.r * s.r && !(s.ground && segmentBlocked(s.x, s.y, x, y, MOUNTAINS))) return true; return false; };
-  for (const p of S.planes) if (p.side === 'red') p.vis = !p.dead && see(p.x, p.y) && p.alt > 0.3 || (!p.dead && p.alt <= 0.3 && see(p.x, p.y));
+  const see = (x: Loose, y: Loose, h: number) => { for (const s of srcs) if ((x - s.x) ** 2 + (y - s.y) ** 2 <= s.r * s.r && !losBlocked(s.x, s.y, s.h, x, y, h, heightFn)) return true; return false; };
+  for (const p of S.planes) if (p.side === 'red') p.vis = !p.dead && see(p.x, p.y, flyHeight(p));
   for (const pt of S.pts) {
-    pt.vis = pt.owner === 'blue' || see(pt.x, pt.y);
+    pt.vis = pt.owner === 'blue' || see(pt.x, pt.y, 0.03);
     if (pt.vis) { pt.seen = true; pt.known = pt.destroyed ? 'ruin' : pt.owner; }
   }
   if (!S.flags.a2seen && S.pts.find((p: Loose) => p.id === 'A3').seen) S.flags.a2seen = true;

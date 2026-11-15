@@ -14,6 +14,9 @@ After play: Ayrıca havalimanları arasındaki boşluklar da daha fazla olsun. U
 After play: (ele geçirme için seçtiği yol) Kara birliği bırak.
 After play: Haritayı bir tık daha büyütüp herhangi bir yükselti, dağ, tepe tarzı şeyler ekleyebilir misin? Ayrıca bence radarların alanı daha da büyümeli.
 After play: Ayrıca uçak ikonlarını ve havalimanlarını biraz daha küçültür müsün? Aslında daha tepeden bakış istiyorum. Ve uçakların bir havalimanından diğer havalimana gitmesi uzun sürsün.
+After play: Haritayı daha 3 boyutlu mu yapsak, yükseltiler vesaire eklense daha mı iyi olur? Ne diyorsun?
+After play: Keep ve yeni değişiklikleri de ekle.
+After play: Yükseltileri veya dağları daha gerçekçi yapabilir misin? Buradaki arka plana bak. Dağlar ve deniz ve coğrafya nasıl şekilli
 After play: Sahip olduğumuz uçak sayısını azaltalım.oyun daha taktiksel olmalı
 After play: En kötü kısmı aslında radar alanının nasıl ele geçirileceği hakkında pek bir bilgim yoktu. Ve pek bir işe yaramıyor gibi gözüküyordu. Bu radar alanlarına ekstra bir şey ekleyebiliriz. Ve uçakların bence menzili daha hızlı olmalı. Füze atabilmeli uçaklar. Her uçağın 2 tane füzesi ve taramalı silah olsa kısa mesafe daha iyi olabilir.
 After play: Yapısal olarak füze taşıması imkansız olan uçakların keşif, bombardıman veya nakliye füze taşımaması gerekir.
@@ -52,11 +55,11 @@ Harita açılır, mavi ana havalimanında filon park halinde, mini harita köşe
 - Kaybetmek: tüm uçakların düşmesi veya tüm stratejik noktaların kaybedilmesi. *(guessed)*
 
 ## Features
-- [x] Daha büyük tek harita (×1,7), dağlar ve tepeler, tepeden kamera (~68°), kaydırma, yakınlaştırma, mini harita
+- [x] Daha büyük tek harita (×1,7), gerçekçi arazi (yükselti haritası: dağ sıraları, tepeler, vadi, batıda kıyı ve deniz, kontur çizgileri), tepeden kamera (~68°), kaydırma, yakınlaştırma, mini harita
 - [x] 4 uçak tipi (avcı, bombardıman, keşif, nakliye), her biri ayrı rol ve silüetle; mavi sabit filo 4 avcı, 2 bombardıman, 1 keşif, 1 nakliye (8 uçak), kırmızı 4/2/1 nakliyesiz; avcı 2 füze (diğer uçaklar füzesiz) + her uçakta yakın mesafe top, bombardıman 4 bomba, ikmal 10 sn *(guessed)*
 - [x] Emir ver: git, saldır, in ve yenile; avcıda 2 füze (bombardıman, keşif, nakliye füzesiz), her uçakta yakın mesafe top, füze bitince (avcı) veya bomba bitince (bombardıman) uçak havalimanına otomatik döner *(guessed)*
 - [x] 4 havalimanı + 2 radar sitesi, aralarında daha büyük mesafe; bombardıman noktayı ZAYIF seviyeye indirir, nakliye birlik indirip ele geçirir; kırmızı noktalar yok da edilebilir (nakliye kalmadıysa) *(guessed)*
-- [x] Büyük radar alanları (radar sitesi 1000, havalimanı 550); dağ yer radarını gölgeler, keşif aşar. Radar menzili: yalnızca radarın veya keşfin kapsadığı yerdeki düşmanı görürsün; radar sitesi menzilindeki uçak (+R) füzede daha isabetli olur, kırmızı radarı alınca kırmızı bu desteği kaybeder *(guessed)*
+- [x] Büyük radar alanları (radar sitesi 1000, havalimanı 550); arazi yer radarını gölgeler: alçak uçan uçak (bombardıman, nakliye) sırtların arkasında gizlenir, keşif aşar. Radar menzili: yalnızca radarın veya keşfin kapsadığı yerdeki düşmanı görürsün; radar sitesi menzilindeki uçak (+R) füzede daha isabetli olur, kırmızı radarı alınca kırmızı bu desteği kaybeder *(guessed)*
 - [x] Rakip üssü zamanlayıcıyla artan baskınlar gönderir, uyarı ve mini harita ping'i ile
 - [x] Kazan/kaybet ekranı ve yeniden başla
 
