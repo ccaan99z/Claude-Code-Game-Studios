@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Text;
 using System.Linq;
 using AirRTS.Buildings;
@@ -15,16 +15,22 @@ using UnityEngine.UI;
 namespace AirRTS.UI
 {
     /// <summary>
-    /// Minimal sandbox HUD (GDD §10, full HUD is P0.7): top bar with the controlled
+    /// Sandbox HUD (GDD §10): top bar with the controlled
     /// faction, bottom panel with the selection, the drag box and a controls line.
     /// Read-only: it shows simulation state and never changes it.
     /// </summary>
+    [DefaultExecutionOrder(-20)]
     public sealed class GameHud : MonoBehaviour
     {
         [SerializeField] GameSession _session;
         [SerializeField] SelectionController _selection;
 
         BuildPlacementController _placement;
+        [SerializeField] Sprite _panel, _frame;
+        public void ConfigureTheme(Sprite panel, Sprite frame) { _panel = panel; _frame = frame; }
+        readonly Dictionary<string, int> _counts = new();
+        string _guide;
+        const string Hint = "Sol tık seç   •   Sağ tık emir   •   F11 yardım\nP duraklat   •   Esc menü   •   Tab harita";
         Text _top, _bottom, _help, _message, _commandText;
         public event System.Action ButtonPressed;
         [SerializeField] List<Sprite> _cards = new();
@@ -78,7 +84,7 @@ namespace AirRTS.UI
             var scaler = canvasGo.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.matchWidthOrHeight = Screen.width < Screen.height * (16f / 9f) ? 0f : 1f;
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             _font = font;
             _placement = GetComponent<BuildPlacementController>();
@@ -114,16 +120,20 @@ namespace AirRTS.UI
             layout.spacing = 3; layout.childControlHeight = true; layout.childControlWidth = true;
             layout.childForceExpandHeight = false; layout.childAlignment = TextAnchor.LowerCenter;
 
-            var topBar = Panel(canvasGo.transform, "Top", new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -44), Vector2.zero);
+            var topBar = Panel(canvasGo.transform, "Top", new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -54), Vector2.zero);
             _top = Label(topBar, font, 16, TextAnchor.MiddleLeft, new Vector2(16, 0));
 
             var bottom = Panel(canvasGo.transform, "Selection", new Vector2(0, 0), new Vector2(0.55f, 0), Vector2.zero, new Vector2(0, 210));
             _bottom = Label(bottom, font, 18, TextAnchor.UpperLeft, new Vector2(14, -8));
 
-            var help = Panel(canvasGo.transform, "Help", new Vector2(0.55f, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, 210));
+            var help = Panel(canvasGo.transform, "Help", new Vector2(0.55f, 0), new Vector2(1, 0), Vector2.zero, new Vector2(-220, 210));
             _help = Label(help, font, 16, TextAnchor.UpperLeft, new Vector2(14, -8));
+            _help.resizeTextForBestFit = true;
+            _help.resizeTextMinSize = 12;
+            _help.resizeTextMaxSize = 16;
             _help.color = new Color(0.75f, 0.8f, 0.78f);
-            _help.text =
+            _help.text = Hint;
+            _guide = "F11: kapat   P: duraklat   Ctrl+M: +5000 para (test)   Esc: menü\n" +
                 "Sol tık / sürükle: seç (Shift ekler)   Sağ tık: hareket\n" +
                 "H: dur   Ctrl+1..9: grup kur   1..9: grubu seç\n" +
                 "F9: tarafı değiştir (A/B)   F10: savaş sisi aç/kapa   +/-: oyun hızı\n" +
@@ -154,9 +164,19 @@ namespace AirRTS.UI
             img.color = new Color(0.4f, 1f, 0.5f, 0.18f);
             img.raycastTarget = false;
             box.SetActive(false);
+            var frame = Panel(canvasGo.transform, "Map frame", Vector2.right, Vector2.right, new Vector2(-220, 0), new Vector2(0, 220));
+            HudMinimap.Create(frame, _session);
+            canvasGo.AddComponent<HudMenu>().Initialize(_session, _selection, _placement, _font, _panel);
         }
 
-        static RectTransform Panel(Transform parent, string name, Vector2 aMin, Vector2 aMax, Vector2 offMin, Vector2 offMax)
+        void Update()
+        {
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (_selection.ReadDeviceInput && kb != null && kb.f11Key.wasPressedThisFrame)
+                _help.text = _help.text == Hint ? _guide : Hint;
+        }
+
+        RectTransform Panel(Transform parent, string name, Vector2 aMin, Vector2 aMax, Vector2 offMin, Vector2 offMax)
         {
             var go = new GameObject(name, typeof(RectTransform));
             go.transform.SetParent(parent, false);
@@ -165,11 +185,18 @@ namespace AirRTS.UI
             rt.offsetMin = offMin; rt.offsetMax = offMax;
             var img = go.AddComponent<Image>();
             img.color = new Color(0.05f, 0.07f, 0.08f, 0.82f);
-            img.raycastTarget = false;
+            var sprite = name == "Map frame" ? _frame : _panel;
+            if (sprite && name != "Orders")
+            {
+                img.sprite = sprite;
+                img.type = Image.Type.Sliced;
+                img.color = Color.white;
+            }
+            img.raycastTarget = true;
             return rt;
         }
 
-        static Text Label(RectTransform parent, Font font, int size, TextAnchor anchor, Vector2 pad)
+        internal static Text Label(RectTransform parent, Font font, int size, TextAnchor anchor, Vector2 pad)
         {
             var go = new GameObject("Text", typeof(RectTransform));
             go.transform.SetParent(parent, false);
@@ -185,6 +212,14 @@ namespace AirRTS.UI
             return t;
         }
 
+        readonly List<UnitState> _live = new();
+        (int, int, int, int, bool, int, float, int, int, float,
+            int, int, int, int, int, int, int, int, int) _topState;
+        int? _detailState;
+        float _nextDetail;
+        GameRules.Upgrade _requirements;
+        string _requirementText;
+
         void LateUpdate()
         {
             if (_session == null || _session.Sim == null || _selection == null) return;
@@ -192,20 +227,61 @@ namespace AirRTS.UI
             int f = _selection.ControlledFaction;
             int own = 0, enemy = 0;
             // Only enemies in sight count (fog of war); radar pings are counted separately.
-            foreach (var u in sim.Units) if (u.Faction == f) own++; else if (sim.IsVisible(f, u.Id)) enemy++;
+            for (int i = 0; i < sim.Units.Count; i++)
+            {
+                var unit = sim.Units[i];
+                if (unit.Faction == f) own++;
+                else if (sim.IsVisible(f, unit.Id)) enemy++;
+            }
             int pings = 0;
-            foreach (var c in sim.RadarContacts) if (c.Viewer == f) pings++;
+            for (int i = 0; i < sim.RadarContacts.Count; i++)
+                if (sim.RadarContacts[i].Viewer == f) pings++;
+            var economy = sim.Economy[f];
+            var state = (f, own, enemy, pings, _session.RevealAll, (int)sim.Time, _session.TimeScale,
+                economy.Money, economy.TechLevel, sim.IncomePerMinute(f), sim.VictoryPoints[0], sim.VictoryPoints[1],
+                sim.VictoryTarget, economy.Used[0], economy.Used[1], economy.Limit[0], economy.Limit[1],
+                economy.Reserved[0], economy.Reserved[1]);
+            if (!_topState.Equals(state))
+            {
+                _topState = state;
+                RefreshTop(sim, f, own, enemy, pings);
+            }
+            _message.text = _selection.LastMessage;
+            UpdateDrag();
+            _live.Clear();
+            for (int i = 0; i < _selection.Selected.Count; i++)
+            {
+                var unit = sim.Get(_selection.Selected[i]);
+                if (unit != null) _live.Add(unit);
+            }
+            var building = _selection.SelectedBuildingState;
+            int detail = (f, building, building?.Queue.Count, _placement?.Active, _placement?.Reason,
+                economy.Money, economy.TechLevel, _selection.LastMessage).GetHashCode();
+            foreach (var unit in _live) detail = unchecked(detail * 31 + (unit.Id.Value, (int)unit.Flight).GetHashCode());
+            if (detail == _detailState && (_live.Count == 0 && building == null && (!_placement || !_placement.Active)
+                || Time.unscaledTime < _nextDetail)) return;
+            _detailState = detail;
+            _nextDetail = Time.unscaledTime + .1f;
+            UpdateCommands(sim, f);
+            RefreshSelection();
+        }
+
+        void RefreshTop(Simulation sim, int f, int own, int enemy, int pings)
+        {
             string side = f == 0 ? "<color=#5b8cff>A (mavi)</color>" : "<color=#ff5b4d>B (kırmızı)</color>";
             float speed = _session.TimeScale;
             _top.supportRichText = true;
             var e = sim.Economy[f];
-            _top.text = $"Kontrol: {side}    Para: {e.Money}    Teknoloji: {e.TechLevel}    Gelir: {sim.IncomePerMinute(f):0.##}/dk    Zafer: {sim.VictoryPoints[f]}    Hava: {Cap(e, CapacityKind.Air)}    Kara: {Cap(e, CapacityKind.Ground)}    Birlik: {own}    Görülen düşman: {enemy}    Radar: {pings}{(_session.RevealAll ? "    <color=#ffcc44>SİS KAPALI</color>" : "")}    Süre: {FormatTime(sim.Time)}    Hız: x{speed:0.#}";
-            UpdateCommands(sim, f);
+            _top.text = $"Kontrol: {side}    Para: {e.Money}    Teknoloji: {e.TechLevel}    Gelir: {sim.IncomePerMinute(f):0.##}/dk    ZP: A {sim.VictoryPoints[0]} / B {sim.VictoryPoints[1]} (hedef {sim.VictoryTarget})    Hava: {Cap(e, CapacityKind.Air)}    Kara: {Cap(e, CapacityKind.Ground)}\nBirlik: {own}    Görülen düşman: {enemy}    Radar: {pings}{(_session.RevealAll ? "    <color=#ffcc44>SİS KAPALI</color>" : "")}    Süre: {FormatTime(sim.Time)}    Hız: x{speed:0.#}";
+        }
 
+        void RefreshSelection()
+        {
             _sb.Clear();
-            var counts = new SortedDictionary<string, int>();
+            var counts = _counts;
+            counts.Clear();
             int n = 0;
-            foreach (var u in _selection.SelectedUnits)
+            foreach (var u in _live)
             {
                 n++;
                 counts.TryGetValue(u.Def.displayName, out int c);
@@ -217,15 +293,17 @@ namespace AirRTS.UI
                 _sb.Append($"Seçili: {n} birim\n");
                 foreach (var kv in counts) _sb.Append($"  {kv.Value} × {kv.Key}\n");
                 int shown = 0;
-                foreach (var u in _selection.SelectedUnits)
+                foreach (var u in _live)
                 {
                     if (shown++ >= 4) break;
                     _sb.Append($"{u.Def.displayName}: HP {u.Hp:0}/{u.Def.maxHp:0}  Mühimmat {u.Ammo}/{u.Def.ammoCapacity}  {Status(u)}\n");
                 }
             }
             _bottom.text = _sb.ToString();
-            _message.text = _selection.LastMessage;
+        }
 
+        void UpdateDrag()
+        {
             var drag = _selection.DragRect;
             _dragBox.gameObject.SetActive(drag.HasValue);
             if (drag.HasValue)
@@ -252,22 +330,29 @@ namespace AirRTS.UI
         int _cost;
         bool _carriers;
 
+        bool Matches(UnitGroup group)
+        {
+            foreach (var unit in _live) if (!group.Members.Contains(unit.Id)) return false;
+            return true;
+        }
+
         void UpdateCommands(Simulation sim, int faction)
         {
             var b = _selection.SelectedBuildingState;
             bool builder = false;
-            foreach (var u in _selection.SelectedUnits) if (u.Def.canBuild) { builder = true; break; }
-            _carriers = _selection.Carriers().Any();
+            foreach (var u in _live) if (u.Def.canBuild) { builder = true; break; }
+            _carriers = false;
+            foreach (var u in _live) if (u.Def.cargoCapacity > 0) { _carriers = true; break; }
             _group = null;
             _reinforcementSite = null;
             _cost = 0;
             if (b == null && _selection.Selected.Count > 0)
             {
-                int alive = _selection.SelectedUnits.Count();
+                int alive = _live.Count;
                 foreach (var g in sim.Groups)
                 {
                     if (g.Faction != faction || g.IsEmpty || g.Members.Count != alive ||
-                        !g.Members.All(id => _selection.Selected.Contains(id))) continue;
+                        !Matches(g)) continue;
                     _group = g;
                     foreach (var site in sim.BuildingsOf(faction))
                         if (sim.CheckReinforcement(faction, g, site, out int price) == "")
@@ -284,10 +369,15 @@ namespace AirRTS.UI
                          builder ? "builder" : "none";
             key += $":{faction}:{_carriers}:{_group?.GroupId}:{_reinforcementSite?.Id.Value}:{_cost}";
             key += $":{sim.Economy[faction].TechLevel}:{b?.UpgradeRemaining > 0}";
-            foreach (var aircraft in _selection.SelectedUnits.Where(x => x.Def.IsAir))
+            bool hasAir = false;
+            foreach (var aircraft in _live)
+            {
+                if (!aircraft.Def.IsAir) continue;
+                hasAir = true;
                 key += $":{aircraft.Id}/{aircraft.Flight}";
-            if (_selection.SelectedUnits.Any(x => x.Def.IsAir))
-                foreach (var field in sim.BuildingsOf(faction).Where(x => x.Complete)) key += $":{field.Id}";
+            }
+            if (hasAir)
+                foreach (var field in sim.BuildingsOf(faction)) if (field.Complete) key += $":{field.Id}";
             if (key != _commandKey) { _commandKey = key; RebuildButtons(sim, faction, b, builder); }
 
             _sb.Clear();
@@ -317,8 +407,15 @@ namespace AirRTS.UI
                         if (b.UpgradeRemaining > 0)
                             _sb.Append($"Teknoloji: %{100 * (1 - b.UpgradeRemaining / row.seconds):0} • {b.UpgradeRemaining:0} sn\n");
                         else
-                            _sb.Append("Gerekli: " + string.Join(", ", row.requires.GroupBy(id => id).Select(g =>
-                                (g.Count() > 1 ? g.Count() + " × " : "") + (sim.BuildingCatalog.Get(g.Key)?.displayName ?? g.Key))) + "\n");
+                        {
+                            if (_requirements != row)
+                            {
+                                _requirements = row;
+                                _requirementText = string.Join(", ", row.requires.GroupBy(id => id).Select(g =>
+                                    (g.Count() > 1 ? g.Count() + " × " : "") + (sim.BuildingCatalog.Get(g.Key)?.displayName ?? g.Key)));
+                            }
+                            _sb.Append("Gerekli: ").AppendLine(_requirementText);
+                        }
                     }
                     if (b.Queue.Count > 0 && b.Queue[0].Reason != "") _sb.Append(SelectionController.Translate(b.Queue[0].Reason) + "\n");
                     if (b.StockCapacity > 0) _sb.Append($"Stok: {b.Stock}/{b.StockCapacity}\n");
@@ -332,7 +429,7 @@ namespace AirRTS.UI
             }
             else if (_carriers)
             {
-                foreach (var u in _selection.SelectedUnits)
+                foreach (var u in _live)
                 {
                     if (u.Def.cargoCapacity <= 0) continue;
                     string status = u.Route == null ? "yok" : u.Route.Paused ? SelectionController.Translate(u.Route.Reason) : "etkin";
@@ -342,7 +439,7 @@ namespace AirRTS.UI
             else if (_group != null && sim.ReinforcementStatus(_group) != "")
                 _sb.Append("Takviye: " + SelectionController.Translate(sim.ReinforcementStatus(_group)));
             else if (_reinforcementSite != null) _sb.Append("Takviye: " + _reinforcementSite.Def.displayName);
-            else if (_selection.SelectedUnits.Any(x => x.Def.IsAir))
+            else if (hasAir)
                 _sb.Append("İniş emri park yeri ayırır.\nParktaki uçak hareket emriyle kalkar.");
             else if (builder) _sb.Append("<b>İnşaat</b>\nÜs içinde ana binanın ekipleri inşa eder.\nÜs dışında seçili inşaat aracı sahaya gider.");
             else _sb.Append("Bir yapı ya da inşaat aracı seç.\n\nYapıya tıklayınca üretim, inşaat aracını seçince inşaat düğmeleri çıkar.");

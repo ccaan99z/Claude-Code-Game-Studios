@@ -13,6 +13,8 @@ namespace AirRTS.Core
             new List<(SectorState, LineRenderer, Renderer, Text)>();
         MaterialPropertyBlock _color; // created in Initialize: Unity forbids it in field initializers
         LineRenderer _route;
+        long _labelTick = -1;
+        int _labelViewer = -1;
 
         public void Initialize(GameSession session, Material material)
         {
@@ -69,6 +71,9 @@ namespace AirRTS.Core
             var sim = _session.Sim;
             int viewer = _session.ViewerFaction;
             bool strategic = _session.Bootstrap.StrategicView.ShowingStrategic;
+            bool refreshLabels = _labelTick != sim.TickCount || _labelViewer != viewer;
+            _labelTick = sim.TickCount;
+            _labelViewer = viewer;
             foreach (var (s, ring, disk, label) in _markers)
             {
                 int owner = _session.RevealAll || s.Owner == viewer ? s.Owner : s.KnownOwner[viewer];
@@ -81,24 +86,25 @@ namespace AirRTS.Core
                 label.enabled = !strategic || capturing;
                 label.transform.rotation = _camera.transform.rotation;
                 label.transform.localScale = Vector3.one * (strategic ? 4 : 0.5f);
-                label.text = s.Def.displayName + (capturing ?
+                if (refreshLabels) label.text = s.Def.displayName + (capturing ?
                     $"  %{100 * s.CaptureTicks * sim.TickSeconds / sim.Rules.captureSeconds:0}" : "");
             }
 
             _route.enabled = false;
             var selection = GetComponent<AirRTS.InputControl.SelectionController>();
             if (!selection) return;
-            foreach (var u in selection.SelectedUnits)
+            for (int i = 0; i < selection.Selected.Count; i++)
             {
-                if (u.Route == null || u.Faction != viewer) continue;
+                var u = sim.Get(selection.Selected[i]);
+                if (u == null || u.Route == null || u.Faction != viewer) continue;
                 var a = sim.GetBuilding(u.Route.Source);
                 var b = sim.GetBuilding(u.Route.Destination);
                 if (a == null || b == null) continue;
                 _route.enabled = true;
-                for (int i = 0; i < _route.positionCount; i++)
+                for (int k = 0; k < _route.positionCount; k++)
                 {
-                    var p = Vector2.Lerp(a.Area.Centre, b.Area.Centre, i / 32f);
-                    _route.SetPosition(i, new Vector3(p.x, sim.Terrain.GetHeight(p.x, p.y) + 2, p.y));
+                    var p = Vector2.Lerp(a.Area.Centre, b.Area.Centre, k / 32f);
+                    _route.SetPosition(k, new Vector3(p.x, sim.Terrain.GetHeight(p.x, p.y) + 2, p.y));
                 }
                 break;
             }

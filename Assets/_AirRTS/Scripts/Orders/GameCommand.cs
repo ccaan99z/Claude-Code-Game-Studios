@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using AirRTS.Data;
 using AirRTS.Units;
 using UnityEngine;
@@ -14,7 +14,7 @@ namespace AirRTS.Orders
         /// <summary>Queue a unit at a production structure (TargetEntity).</summary>
         Produce = 4,
         /// <summary>Cancel the queue item QueueIndex of TargetEntity, or the site itself when it is unfinished and QueueIndex is -1.</summary>
-        Cancel = 5, BuyAmmo, SetRoute, PauseRoute, ClearRoute, Reinforce, UpgradeTech, TakeOff, Land,
+        Cancel = 5, BuyAmmo, SetRoute, PauseRoute, ClearRoute, Reinforce, UpgradeTech, TakeOff, Land, SandboxMoney,
     }
 
     /// <summary>

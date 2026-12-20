@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using AirRTS.Data;
 using AirRTS.Orders;
@@ -117,6 +117,7 @@ namespace AirRTS.Core
             if (Rules != null) TickSupply(dt);
             Time += dt;
             TickCount++;
+            ResolveVictory();
         }
 
         /// <summary>
@@ -128,6 +129,10 @@ namespace AirRTS.Core
             if (cmd == null) return new CommandResult(0, 0, "no command");
             switch (cmd.Type)
             {
+                case CommandType.SandboxMoney:
+                    if ((uint)cmd.IssuerFaction >= FactionCount) return CommandResult.Refused("invalid faction");
+                    Economy[cmd.IssuerFaction].Money += 5000;
+                    return new CommandResult(1, 0, "");
                 case CommandType.UpgradeTech: return UpgradeTech(cmd.IssuerFaction);
                 case CommandType.Reinforce: return Reinforce(cmd);
                 case CommandType.BuyAmmo:

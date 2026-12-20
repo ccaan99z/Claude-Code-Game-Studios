@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -43,6 +43,7 @@ namespace AirRTS.Data
 
         [Header("Economy")]
         [HideInInspector] public int dataVersion;
+        [Min(1)] public int victoryPointTarget = 1000;
         [Tooltip("Uncontested seconds to take ownership directly, including enemy sectors.")]
         [Min(0.1f)] public float captureSeconds = 20;
         [Tooltip("Isolated economy sectors still pay half by default. Zero disables isolated income.")]

@@ -194,10 +194,11 @@ namespace AirRTS.CameraSystem
 
                 if (keyboard.rKey.isPressed) input.ZoomAxis += 1f;
                 if (keyboard.fKey.isPressed) input.ZoomAxis -= 1f;
-                input.ToggleStrategic = keyboard.tabKey.wasPressedThisFrame || keyboard.mKey.wasPressedThisFrame;
+                input.ToggleStrategic = keyboard.tabKey.wasPressedThisFrame || (!keyboard.ctrlKey.isPressed && keyboard.mKey.wasPressedThisFrame);
             }
 
-            if (mouse != null)
+            var events = UnityEngine.EventSystems.EventSystem.current;
+            if (mouse != null && (!events || !events.IsPointerOverGameObject()))
             {
                 float scroll = mouse.scroll.ReadValue().y;
                 // Windows reports 120 per notch; some devices report 1. Normalise to notches.

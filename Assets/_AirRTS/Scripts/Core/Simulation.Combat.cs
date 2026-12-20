@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using AirRTS.Buildings;
 using AirRTS.Data;
@@ -68,6 +68,7 @@ namespace AirRTS.Core
         /// <summary>Recomputes sight at once (normally done every visibility interval).</summary>
         public void RefreshVisibility()
         {
+            IndexCombatants();
             for (int f = 0; f < FactionCount; f++) ComputeVisibility(f);
             _visibilityTimer = VisibilityInterval;
         }
@@ -109,6 +110,7 @@ namespace AirRTS.Core
         {
             _visibilityTimer -= dt;
             if (_visibilityTimer <= 0f) RefreshVisibility();
+            else IndexCombatants(); // Movement between sight updates affects weapon range.
             TickRadar(dt);
 
             for (int i = 0; i < _units.Count; i++)
@@ -191,20 +193,23 @@ namespace AirRTS.Core
         {
             UnitId best = UnitId.None;
             float bestD = float.MaxValue;
+            int enemy = 1 - faction, bestIndex = int.MaxValue;
             if ((mask & (TargetMask.Ground | TargetMask.Air)) != 0)
-                foreach (var e in _units)
+                foreach (int i in _mobile[enemy].Near(from, range))
                 {
+                    var e = _units[i];
                     if (e.Faction == faction || (mask & UnitDefinition.Mask(e.Def.category)) == 0) continue;
                     if (!_visible[faction].Contains(e.Id.Value)) continue;
                     float d = Vector3.Distance(from, e.Position);
-                    if (d <= range && d < bestD) { bestD = d; best = e.Id; }
+                    if (d <= range && (d < bestD || (d == bestD && i < bestIndex))) { bestIndex = i; bestD = d; best = e.Id; }
                 }
             if ((mask & TargetMask.Building) != 0 && !best.IsValid)
-                foreach (var b in _buildings)
+                foreach (int i in _fixed[enemy].Near(from, range + _fixed[enemy].Padding))
                 {
+                    var b = _buildings[i];
                     if (b.Faction == faction || !_visible[faction].Contains(b.Id.Value)) continue;
                     float d = Mathf.Max(0f, b.Area.DistanceTo(new Vector2(from.x, from.z)));
-                    if (d <= range && d < bestD) { bestD = d; best = b.Id; }
+                    if (d <= range && (d < bestD || (d == bestD && i < bestIndex))) { bestIndex = i; bestD = d; best = b.Id; }
                 }
             return best;
         }
@@ -262,15 +267,17 @@ namespace AirRTS.Core
 
         bool Seen(int f, Vector3 point)
         {
-            foreach (var o in _units)
+            foreach (int i in _mobile[f].Near(point, _mobile[f].Sight))
             {
+                var o = _units[i];
                 if (o.Faction != f) continue;
                 float r = o.Def.sightRange;
                 if ((o.Position - point).sqrMagnitude > r * r) continue;
                 if (HasLineOfSight(Terrain, Eye(o), point)) return true;
             }
-            foreach (var o in _buildings)
+            foreach (int i in _fixed[f].Near(point, _fixed[f].Sight))
             {
+                var o = _buildings[i];
                 if (o.Faction != f || !o.Complete) continue;
                 float r = o.Def.sightRange;
                 if ((o.Position - point).sqrMagnitude > r * r) continue;

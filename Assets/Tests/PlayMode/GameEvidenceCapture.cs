@@ -1,4 +1,4 @@
-﻿#if UNITY_EDITOR
+#if UNITY_EDITOR
 using System.Collections;
 using System.IO;
 using System.Linq;
@@ -279,6 +279,39 @@ namespace AirRTS.Tests
             rts.SetHeightImmediate(230);
             for (int i = 0; i < 8; i++) yield return null;
             Shot(cam, "p06_airfield_traffic.png");
+        }
+
+        [UnityTest, Explicit]
+        public IEnumerator CaptureP07()
+        {
+            Directory.CreateDirectory(Dir);
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/_AirRTS/Scenes/Sandbox_8km.unity",
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var session = Object.FindAnyObjectByType<GameSession>();
+            var sim = session.Sim;
+            var camera = session.Bootstrap.CameraController;
+            camera.ReadDeviceInput = false;
+            var cam = camera.GetComponent<Camera>();
+            var canvas = Object.FindAnyObjectByType<AirRTS.UI.GameHud>().transform.Find("HUD Canvas").GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = cam;
+            canvas.planeDistance = cam.nearClipPlane + 1;
+            try
+            {
+                for (int i = 0; i < 5; i++) yield return null;
+                Shot(cam, "p07_hud.png");
+                sim.Headquarters(1).Hp = 0;
+                sim.Tick();
+                yield return null;
+                yield return null;
+                Shot(cam, "p07_victory.png");
+            }
+            finally
+            {
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.worldCamera = null;
+            }
         }
 
         internal static void Shot(Camera cam, string file)

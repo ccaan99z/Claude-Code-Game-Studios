@@ -29,7 +29,8 @@ MonoBehaviour:
   groundBonus: 8
   taxiSpeed: 12
   runwayOccupySeconds: 8
-  dataVersion: 2
+  dataVersion: 3
+  victoryPointTarget: 1000
   captureSeconds: 20
   isolatedIncome: 0.5
   controlBonus: 0.5

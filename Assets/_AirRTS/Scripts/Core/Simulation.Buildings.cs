@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using AirRTS.Buildings;
 using AirRTS.Data;
@@ -104,6 +104,8 @@ namespace AirRTS.Core
         public void RemoveBuilding(BuildingState b)
         {
             if (b == null || !b.Alive) return;
+            if (b.Def.id == "command_center" && (b.Complete || b.Hp <= 0) && _hqWinner < 0)
+                _hqWinner = 1 - b.Faction;
             b.Alive = false;
             LoseFacility(b);
             foreach (var item in b.Queue) Economy[b.Faction].Refund(item.Unit);

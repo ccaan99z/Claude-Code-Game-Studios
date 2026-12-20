@@ -129,9 +129,16 @@ namespace AirRTS.Core
             }
         }
 
+        public double LastTickMs { get; private set; }
+
         void Update()
         {
+            long tick = Sim.TickCount;
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
             Sim.Advance(Time.deltaTime * _timeScale);
+            long elapsed = System.Diagnostics.Stopwatch.GetTimestamp() - start;
+            if (Sim.TickCount > tick)
+                LastTickMs = elapsed * 1000d / System.Diagnostics.Stopwatch.Frequency / (Sim.TickCount - tick);
             bool strategic = _bootstrap.StrategicView != null && _bootstrap.StrategicView.ShowingStrategic;
             float a = Sim.Interpolation;
             int viewer = ViewerFaction;

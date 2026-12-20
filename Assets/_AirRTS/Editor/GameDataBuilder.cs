@@ -1,4 +1,4 @@
-﻿using AirRTS.Data;
+using AirRTS.Data;
 using AirRTS.Core;
 using AirRTS.World;
 using AirRTS.Units;
@@ -272,6 +272,12 @@ namespace AirRTS.EditorTools
                 rules.dataVersion = 1;
                 EditorUtility.SetDirty(rules);
             }
+            if (rules.dataVersion < 3)
+            {
+                rules.victoryPointTarget = 1000;
+                if (rules.dataVersion == 2) rules.dataVersion = 3;
+                EditorUtility.SetDirty(rules);
+            }
             if (!created && rules.dataVersion >= 2 && rules.baseSockets.Count > 0) return;
             if (rules.dataVersion < 2)
             {
@@ -302,7 +308,7 @@ namespace AirRTS.EditorTools
                 if (s.kind == "parking") s.techLevel = 2;
                 if (s.kind == "revetment") s.techLevel = 3;
             }
-            rules.dataVersion = 2;
+            rules.dataVersion = 3;
             EditorUtility.SetDirty(rules);
         }
 

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using AirRTS.Buildings;
 using AirRTS.Core;
 using AirRTS.Orders;
@@ -91,6 +91,7 @@ namespace AirRTS.InputControl
                 if (kb.equalsKey.wasPressedThisFrame || kb.numpadPlusKey.wasPressedThisFrame) _session.TimeScale = _session.TimeScale >= 1f ? _session.TimeScale * 2f : 1f;
                 if (kb.minusKey.wasPressedThisFrame || kb.numpadMinusKey.wasPressedThisFrame) _session.TimeScale = _session.TimeScale > 1f ? _session.TimeScale * 0.5f : 1f;
                 bool ctrl = kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed;
+                if (ctrl && kb.mKey.wasPressedThisFrame) AddSandboxMoney();
                 for (int n = 1; n <= 9; n++)
                 {
                     var key = kb[Key.Digit1 + (n - 1)];
@@ -280,6 +281,12 @@ namespace AirRTS.InputControl
         public IEnumerable<UnitId> Carriers()
         {
             foreach (var u in SelectedUnits) if (u.Def.cargoCapacity > 0) yield return u.Id;
+        }
+
+        public void AddSandboxMoney()
+        {
+            var result = _session.Sim.Execute(new GameCommand { Type = CommandType.SandboxMoney, IssuerFaction = ControlledFaction });
+            LastMessage = result.Ok ? "+5000 para (test)" : Translate(result.Reason);
         }
 
         public void BeginRoute()

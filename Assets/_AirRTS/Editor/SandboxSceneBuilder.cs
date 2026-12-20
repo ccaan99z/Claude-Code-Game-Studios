@@ -123,6 +123,9 @@ namespace AirRTS.EditorTools
             gameGo.AddComponent<BuildPlacementController>().Configure(session, selection, symbolMat);
             var hud = gameGo.AddComponent<GameHud>();
             hud.Configure(session, selection);
+            const string theme = "Assets/Art/Codex/UI/HUD/";
+            hud.ConfigureTheme(AssetDatabase.LoadAssetAtPath<Sprite>(theme + "panel_main.png"),
+                AssetDatabase.LoadAssetAtPath<Sprite>(theme + "minimap_frame.png"));
             var cards = new List<Sprite>();
             void AddCard(string id)
             {
