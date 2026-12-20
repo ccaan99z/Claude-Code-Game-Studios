@@ -15,6 +15,11 @@ namespace AirRTS.EditorTools
         public const string UnitDir = SandboxSceneBuilder.Root + "/Data/UnitDefinitions";
         public const string CatalogPath = UnitDir + "/UnitCatalog.asset";
         public const string ScenarioPath = SandboxSceneBuilder.Root + "/Data/Rules/SandboxScenario.asset";
+        public const string BuildingDir = SandboxSceneBuilder.Root + "/Data/BuildingDefinitions";
+        public const string BuildingCatalogPath = BuildingDir + "/BuildingCatalog.asset";
+        public const string RulesPath = SandboxSceneBuilder.Root + "/Data/Rules/GameRules.asset";
+        /// <summary>Version 2 (P0.3) added UnitDefinition.buildTime.</summary>
+        const int DataVersion = 2;
 
         [MenuItem("AirRTS/Data/Create Missing Game Data")]
         public static UnitCatalog Build()
@@ -27,61 +32,61 @@ namespace AirRTS.EditorTools
             {
                 Air(d, MovementKind.FixedWing, hp: 120, ammo: 6, max: 160, min: 70, accel: 30, turn: 28, alt: 450);
                 Weapon(d, sight: 1500, range: 900, damage: 45, cooldown: 4, TargetMask.Air);
-                Cost(d, 900, 2, 1); d.radius = 8;
+                Cost(d, 900, 2, 1, 40); d.radius = 8;
             });
             Add(catalog, "air_attack_helo", "Saldırı helikopteri", "AH-1W", d =>
             {
                 Air(d, MovementKind.Helicopter, hp: 160, ammo: 16, max: 60, min: 0, accel: 14, turn: 70, alt: 60);
                 Weapon(d, sight: 1100, range: 700, damage: 30, cooldown: 3, TargetMask.Ground | TargetMask.Building);
-                Cost(d, 650, 2, 1); d.radius = 7;
+                Cost(d, 650, 2, 1, 30); d.radius = 7;
             });
             Add(catalog, "air_transport_helo", "Nakliye helikopteri", "Nakliye helikopteri", d =>
             {
                 Air(d, MovementKind.Helicopter, hp: 140, ammo: 0, max: 55, min: 0, accel: 12, turn: 55, alt: 80);
                 d.sightRange = 800; d.carriesSupply = true;
-                Cost(d, 400, 2, 1); d.radius = 9;
+                Cost(d, 400, 2, 1, 25); d.radius = 9;
             });
             Add(catalog, "air_recon", "Keşif uçağı", "Astra Kuzgun", d =>
             {
                 Air(d, MovementKind.FixedWing, hp: 80, ammo: 0, max: 140, min: 60, accel: 25, turn: 24, alt: 600);
                 d.sightRange = 2600;
-                Cost(d, 500, 1, 1); d.radius = 8;
+                Cost(d, 500, 1, 1, 30); d.radius = 8;
             });
             Add(catalog, "ground_command", "Komuta aracı", "M577", d =>
             {
                 Ground(d, hp: 120, ammo: 0, speed: 18, accel: 5, turn: 70);
                 d.sightRange = 900; d.canCapture = true;
-                Cost(d, 300, 1, 1); d.radius = 5;
+                Cost(d, 300, 1, 1, 20); d.radius = 5;
             });
             Add(catalog, "ground_supply", "İkmal kamyonu", "M35", d =>
             {
                 Ground(d, hp: 80, ammo: 0, speed: 20, accel: 6, turn: 80);
                 d.sightRange = 600; d.carriesSupply = true;
-                Cost(d, 150, 1, 1); d.radius = 4.5f;
+                Cost(d, 150, 1, 1, 12); d.radius = 4.5f;
             });
             Add(catalog, "ground_builder", "İnşaat aracı", "İnşaat aracı", d =>
             {
                 Ground(d, hp: 120, ammo: 0, speed: 14, accel: 4, turn: 60);
                 d.sightRange = 600; d.canBuild = true;
-                Cost(d, 250, 1, 1); d.radius = 5;
+                Cost(d, 250, 1, 1, 15); d.radius = 5;
             });
             Add(catalog, "ground_apc", "Zırhlı personel taşıyıcı", "M113A2T", d =>
             {
                 Ground(d, hp: 140, ammo: 40, speed: 20, accel: 6, turn: 75);
                 Weapon(d, sight: 800, range: 500, damage: 8, cooldown: 1, TargetMask.Ground);
-                Cost(d, 250, 1, 1); d.radius = 4.5f;
+                Cost(d, 250, 1, 1, 15); d.radius = 4.5f;
             });
             Add(catalog, "ground_tank", "Tank", "M60A3", d =>
             {
                 Ground(d, hp: 300, ammo: 30, speed: 16, accel: 4, turn: 45);
                 Weapon(d, sight: 900, range: 1000, damage: 40, cooldown: 4, TargetMask.Ground | TargetMask.Building);
-                Cost(d, 500, 2, 1); d.radius = 5;
+                Cost(d, 500, 2, 1, 25); d.radius = 5;
             });
             Add(catalog, "ground_aa", "Uçaksavar", "M42A1 Duster", d =>
             {
                 Ground(d, hp: 150, ammo: 60, speed: 16, accel: 5, turn: 60);
                 Weapon(d, sight: 1200, range: 1400, damage: 18, cooldown: 1, TargetMask.Air);
-                Cost(d, 350, 1, 1); d.radius = 4.5f;
+                Cost(d, 350, 1, 1, 18); d.radius = 4.5f;
             });
             EditorUtility.SetDirty(catalog);
 
@@ -102,9 +107,78 @@ namespace AirRTS.EditorTools
                 Entry(scenario, catalog, "air_recon", 1, new Vector2(-300, -300), Vector2.zero);
                 EditorUtility.SetDirty(scenario);
             }
+            BuildBuildings(catalog);
+            BuildRules();
             AssetDatabase.SaveAssets();
             return catalog;
         }
+
+        /// <summary>The building catalog (created by <see cref="Build"/>).</summary>
+        public static BuildingCatalog Buildings => AssetDatabase.LoadAssetAtPath<BuildingCatalog>(BuildingCatalogPath);
+        /// <summary>The match rules (created by <see cref="Build"/>).</summary>
+        public static GameRules Rules => AssetDatabase.LoadAssetAtPath<GameRules>(RulesPath);
+
+        static void BuildBuildings(UnitCatalog units)
+        {
+            EnsureFolder(BuildingDir);
+            var catalog = LoadOrCreate<BuildingCatalog>(BuildingCatalogPath, out _);
+            catalog.buildings.Clear();
+            // GDD §5.2 prototype list. cost 0 = placed by the scenario only.
+            B(catalog, "command_center", "Ana komuta binası", "Merkez", 0, 60, 2500, PlacementKind.Socket, "hq", 40, 40, 24, 8, 16, units, "ground_builder");
+            B(catalog, "runway", "Pist", "Havacılık", 0, 90, 3000, PlacementKind.Socket, "runway", 110, 720, 0.6f, 0, 0, units);
+            B(catalog, "hangar", "Hangar", "Havacılık", 800, 40, 900, PlacementKind.Socket, "hangar", 50, 60, 18, 6, 0, units, "air_fighter", "air_recon");
+            B(catalog, "helipad", "Helikopter pisti", "Havacılık", 400, 20, 500, PlacementKind.Socket, "helipad", 30, 30, 1, 0, 0, units, "air_attack_helo", "air_transport_helo");
+            B(catalog, "control_tower", "Kontrol kulesi", "Havacılık", 600, 30, 600, PlacementKind.Socket, "tower", 12, 12, 30, 0, 0, units);
+            B(catalog, "ground_factory", "Kara aracı fabrikası", "Üretim", 1500, 45, 1500, PlacementKind.Free, "", 60, 50, 16, 0, 0, units,
+              "ground_command", "ground_supply", "ground_apc", "ground_tank", "ground_aa");
+            B(catalog, "ammo_depot", "Mühimmat deposu", "Lojistik", 600, 25, 700, PlacementKind.Free, "", 30, 30, 8, 0, 0, units);
+            B(catalog, "logistics_center", "Lojistik merkezi", "Lojistik", 900, 35, 1000, PlacementKind.Free, "", 50, 40, 12, 0, 10, units);
+            B(catalog, "radar_station", "Radar istasyonu", "Savunma", 700, 30, 500, PlacementKind.Free, "", 20, 20, 25, 0, 0, units);
+            B(catalog, "aa_site", "Hava savunma tesisi", "Savunma", 800, 30, 800, PlacementKind.Free, "", 25, 25, 6, 0, 0, units);
+            B(catalog, "sector_control", "Stratejik nokta kontrol binası", "Bölge kontrolü", 500, 30, 800, PlacementKind.Free, "", 25, 25, 14, 0, 0, units);
+            B(catalog, "forward_airfield", "Küçük havalimanı", "İleri üs", 2500, 90, 2000, PlacementKind.Free, "", 80, 400, 0.6f, 0, 0, units);
+            B(catalog, "logistics_outpost", "Lojistik karakolu", "İleri üs", 600, 30, 600, PlacementKind.Free, "", 30, 30, 8, 0, 0, units);
+            EditorUtility.SetDirty(catalog);
+        }
+
+        static void B(BuildingCatalog catalog, string id, string name, string category, int cost, float time, float hp,
+                      PlacementKind placement, string socket, float w, float l, float height, int air, int ground,
+                      UnitCatalog units, params string[] produces)
+        {
+            var d = LoadOrCreate<BuildingDefinition>($"{BuildingDir}/Building_{id}.asset", out bool created);
+            if (created)
+            {
+                d.id = id; d.displayName = name; d.category = category;
+                d.cost = cost; d.buildTime = time; d.maxHp = hp;
+                d.placement = placement; d.socketKind = socket;
+                d.footprint = new Vector2(w, l); d.height = height;
+                d.airCapacity = air; d.groundCapacity = ground;
+                d.techLevel = id == "forward_airfield" ? 2 : 1;
+                d.produces.Clear();
+                foreach (var p in produces) d.produces.Add(units.Get(p));
+                EditorUtility.SetDirty(d);
+            }
+            catalog.buildings.Add(d);
+        }
+
+        static void BuildRules()
+        {
+            var rules = LoadOrCreate<GameRules>(RulesPath, out bool created);
+            if (!created && rules.baseSockets.Count > 0) return;
+            rules.baseSockets.Clear();
+            // Local frame: x right, y towards the map centre. The runway runs along y.
+            Socket(rules, "hq", new Vector2(-160, 160), new Vector2(40, 40), "command_center");
+            Socket(rules, "runway", new Vector2(32, 0), new Vector2(110, 720), "runway");
+            Socket(rules, "tower", new Vector2(130, 270), new Vector2(12, 12), "control_tower");
+            for (int i = 0; i < 4; i++)
+                Socket(rules, "hangar", new Vector2(150, -230 + i * 80), new Vector2(50, 60), i == 0 ? "hangar" : "");
+            Socket(rules, "helipad", new Vector2(-120, -130), new Vector2(30, 30), "helipad");
+            Socket(rules, "helipad", new Vector2(-120, -60), new Vector2(30, 30), "");
+            EditorUtility.SetDirty(rules);
+        }
+
+        static void Socket(GameRules r, string kind, Vector2 local, Vector2 size, string starting) =>
+            r.baseSockets.Add(new GameRules.SocketDef { kind = kind, local = local, size = size, startingBuilding = starting });
 
         /// <summary>The scenario asset (created by <see cref="Build"/>).</summary>
         public static SandboxScenario Scenario => AssetDatabase.LoadAssetAtPath<SandboxScenario>(ScenarioPath);
@@ -118,6 +192,17 @@ namespace AirRTS.EditorTools
                 d.displayName = name;
                 d.reference = reference;
                 setup(d);
+                d.dataVersion = DataVersion;
+                EditorUtility.SetDirty(d);
+            }
+            else if (d.dataVersion < DataVersion)
+            {
+                // Fill only the fields added since the asset was made; tuned values stay.
+                var fresh = ScriptableObject.CreateInstance<UnitDefinition>();
+                setup(fresh);
+                if (d.dataVersion < 2) d.buildTime = fresh.buildTime;
+                d.dataVersion = DataVersion;
+                Object.DestroyImmediate(fresh);
                 EditorUtility.SetDirty(d);
             }
             catalog.units.Add(d);
@@ -142,9 +227,9 @@ namespace AirRTS.EditorTools
             d.sightRange = sight; d.attackRange = range; d.damage = damage; d.cooldown = cooldown; d.targets = targets;
         }
 
-        static void Cost(UnitDefinition d, int price, int capacity, int tech)
+        static void Cost(UnitDefinition d, int price, int capacity, int tech, float buildTime)
         {
-            d.price = price; d.capacityCost = capacity; d.techLevel = tech;
+            d.price = price; d.capacityCost = capacity; d.techLevel = tech; d.buildTime = buildTime;
         }
 
         static void Entry(SandboxScenario s, UnitCatalog c, string id, int count, Vector2 offset, Vector2 spacing) =>

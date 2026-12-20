@@ -1,8 +1,10 @@
 using System.Collections.Generic;
+using AirRTS.Buildings;
 using AirRTS.Core;
 using AirRTS.Orders;
 using AirRTS.Units;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 namespace AirRTS.InputControl
@@ -34,6 +36,12 @@ namespace AirRTS.InputControl
         public int ControlledFaction { get; private set; }
         /// <summary>Currently selected unit ids (alive or not; see <see cref="SelectedUnits"/>).</summary>
         public IReadOnlyList<UnitId> Selected => _selected;
+        /// <summary>The selected own structure, or None (a structure is selected on its own, without units).</summary>
+        public UnitId SelectedBuilding { get; private set; }
+        /// <summary>The selected structure's state, or null.</summary>
+        public BuildingState SelectedBuildingState => _session != null && _session.Sim != null ? _session.Sim.GetBuilding(SelectedBuilding) : null;
+        /// <summary>While true (building placement), mouse clicks are left to another controller.</summary>
+        public bool MouseCaptured { get; set; }
         /// <summary>The screen rectangle being dragged, if any.</summary>
         public Rect? DragRect { get; private set; }
         /// <summary>Last command outcome, for the HUD.</summary>
@@ -62,6 +70,7 @@ namespace AirRTS.InputControl
         {
             if (_session == null || _session.Sim == null) return;
             _selected.RemoveAll(id => _session.Sim.Get(id) == null);
+            if (SelectedBuilding.IsValid && _session.Sim.GetBuilding(SelectedBuilding) == null) SelectedBuilding = UnitId.None;
             if (_readDeviceInput) ReadInput();
             RefreshRings();
         }
@@ -86,6 +95,9 @@ namespace AirRTS.InputControl
             }
             if (mouse == null) return;
             Vector2 pos = mouse.position.ReadValue();
+            if (MouseCaptured) { _pressing = false; DragRect = null; return; }
+            bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+            if (overUi && !_pressing) return;
             bool shift = kb != null && (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed);
 
             if (mouse.leftButton.wasPressedThisFrame) { _pressing = true; _pressPos = pos; }
@@ -110,6 +122,7 @@ namespace AirRTS.InputControl
         {
             ControlledFaction = Mathf.Clamp(faction, 0, Simulation.FactionCount - 1);
             _selected.Clear();
+            SelectedBuilding = UnitId.None;
             if (moveCamera && _session.Bootstrap.CameraController != null)
                 _session.Bootstrap.CameraController.JumpTo(_session.Bootstrap.Map.GetStartArea(ControlledFaction));
             LastMessage = ControlledFaction == 0 ? "Kontrol: A (mavi)" : "Kontrol: B (kırmızı)";
@@ -120,6 +133,7 @@ namespace AirRTS.InputControl
         public void SelectInRect(Rect rect, bool add)
         {
             if (!add) _selected.Clear();
+            SelectedBuilding = UnitId.None;
             foreach (var v in _session.Views)
             {
                 var u = v.State;
@@ -134,7 +148,13 @@ namespace AirRTS.InputControl
         {
             var v = PickView(screen, ownOnly: true);
             if (!add) _selected.Clear();
-            if (v == null) return;
+            SelectedBuilding = UnitId.None;
+            if (v == null)
+            {
+                var b = PickBuilding(screen, ownOnly: true);
+                if (b != null && !add) { _selected.Clear(); SelectedBuilding = b.State.Id; }
+                return;
+            }
             if (add && _selected.Contains(v.State.Id)) _selected.Remove(v.State.Id);
             else _selected.Add(v.State.Id);
         }
@@ -154,6 +174,29 @@ namespace AirRTS.InputControl
                 if (d < pick && d < bestD) { bestD = d; best = v; }
             }
             return best;
+        }
+
+        /// <summary>The visible structure whose footprint is under the cursor, or null.</summary>
+        public BuildingView PickBuilding(Vector2 screen, bool ownOnly)
+        {
+            if (!TryGroundPoint(screen, out Vector3 p)) return null;
+            var flat = new Vector2(p.x, p.z);
+            bool strategic = _session.Bootstrap.StrategicView != null && _session.Bootstrap.StrategicView.ShowingStrategic;
+            float margin = strategic ? 60f : 4f;
+            foreach (var b in _session.BuildingViews)
+            {
+                if (b.Hidden || (ownOnly && b.State.Faction != ControlledFaction)) continue;
+                if (b.State.Area.Contains(flat, margin)) return b;
+            }
+            return null;
+        }
+
+        /// <summary>Selects one own structure (tests and HUD).</summary>
+        public void SelectBuilding(UnitId id)
+        {
+            _selected.Clear();
+            var b = _session.Sim.GetBuilding(id);
+            SelectedBuilding = b != null && b.Faction == ControlledFaction ? id : UnitId.None;
         }
 
         float ScreenRadius(UnitView v, float depth)
@@ -179,14 +222,38 @@ namespace AirRTS.InputControl
         /// <summary>Sends a command and remembers its outcome for the HUD.</summary>
         public CommandResult Issue(GameCommand cmd)
         {
-            if (cmd.Units.Count == 0) return default;
+            bool unitOrder = cmd.Type == CommandType.Move || cmd.Type == CommandType.Stop || cmd.Type == CommandType.Attack;
+            if (unitOrder && cmd.Units.Count == 0) return default;
             var r = _session.Sim.Execute(cmd);
-            LastMessage = r.Rejected > 0 ? $"{r.Accepted} birim emri aldı, {r.Rejected} reddedildi: {Translate(r.Reason)}" : "";
+            if (unitOrder) LastMessage = r.Rejected > 0 ? $"{r.Accepted} birim emri aldı, {r.Rejected} reddedildi: {Translate(r.Reason)}" : "";
+            else LastMessage = r.Ok ? "" : "Olmadı: " + Translate(r.Reason);
             return r;
         }
 
-        static string Translate(string reason) => reason switch
+        /// <summary>Turkish text for a simulation refusal reason.</summary>
+        public static string Translate(string reason) => reason switch
         {
+            "not enough money" => "para yetmiyor",
+            "air capacity full" => "hava kapasitesi dolu",
+            "ground capacity full" => "kara kapasitesi dolu",
+            "queue full" => "kuyruk dolu",
+            "under construction" => "inşaat sürüyor",
+            "cannot produce that" => "bu yapı onu üretemez",
+            "water" => "zemin su",
+            "too steep" => "zemin çok eğimli",
+            "blocked" => "yer dolu",
+            "airfield space" => "havaalanına ayrılmış alan",
+            "outside your build area" => "inşaat alanının dışında (üsse ya da bir inşaat aracına yakın olmalı)",
+            "outside the map" => "harita dışı",
+            "needs an airfield slot" => "havaalanında boş bir yuva gerekli",
+            "not your airfield" => "havaalanı senin değil",
+            "wrong airfield slot" => "yuva bu yapıya uygun değil",
+            "slot taken" => "yuva dolu",
+            "not your building" => "yapı senin değil",
+            "building not found" => "yapı yok",
+            "already complete" => "inşaat zaten bitti",
+            "no such order" => "sipariş yok",
+            "cannot be built" => "bu yapı inşa edilemez",
             "no ground route" => "kara yolu yok",
             "not your unit" => "birim senin değil",
             "cannot move" => "hareket edemez",
@@ -208,6 +275,7 @@ namespace AirRTS.InputControl
         public void SelectGroup(int n)
         {
             _selected.Clear();
+            SelectedBuilding = UnitId.None;
             if (!_groupKeys[ControlledFaction].TryGetValue(n, out int gid)) return;
             foreach (var g in _session.Sim.Groups)
                 if (g.GroupId == gid) _selected.AddRange(g.Members);
@@ -217,6 +285,7 @@ namespace AirRTS.InputControl
         public void SetSelection(IEnumerable<UnitId> ids)
         {
             _selected.Clear();
+            SelectedBuilding = UnitId.None;
             foreach (var id in ids)
             {
                 var u = _session.Sim.Get(id);
@@ -255,6 +324,7 @@ namespace AirRTS.InputControl
         void RefreshRings()
         {
             foreach (var v in _session.Views) v.SetSelected(_selected.Contains(v.State.Id));
+            foreach (var b in _session.BuildingViews) b.SetSelected(b.State.Id == SelectedBuilding);
         }
     }
 }

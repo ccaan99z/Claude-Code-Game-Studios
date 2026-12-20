@@ -22,6 +22,8 @@ MonoBehaviour:
   price: 500
   capacityCost: 1
   techLevel: 1
+  buildTime: 30
+  dataVersion: 2
   maxSpeed: 140
   minSpeed: 60
   acceleration: 25

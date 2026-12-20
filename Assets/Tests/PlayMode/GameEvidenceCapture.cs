@@ -3,6 +3,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using AirRTS.Core;
+using AirRTS.Data;
 using AirRTS.InputControl;
 using AirRTS.Orders;
 using NUnit.Framework;
@@ -63,6 +64,61 @@ namespace AirRTS.Tests
             rts.Step(new AirRTS.CameraSystem.CameraInput { ToggleStrategic = true }, 1f / 30f);
             for (int i = 0; i < 90; i++) { rts.Step(default, 1f / 30f); yield return null; }
             Shot(cam, "p02_strategic.png");
+        }
+
+        [UnityTest]
+        public IEnumerator CaptureP03()
+        {
+            Directory.CreateDirectory(Dir);
+            var op = EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/_AirRTS/Scenes/Sandbox_8km.unity", new LoadSceneParameters(LoadSceneMode.Single));
+            while (!op.isDone) yield return null;
+            yield return null;
+            var session = Object.FindAnyObjectByType<GameSession>();
+            var sel = Object.FindAnyObjectByType<SelectionController>();
+            var placement = Object.FindAnyObjectByType<BuildPlacementController>();
+            var rts = session.Bootstrap.CameraController;
+            var cam = rts.GetComponent<Camera>();
+            sel.ReadDeviceInput = false;
+            rts.ReadDeviceInput = false;
+            var sim = session.Sim;
+            var hq = sim.Headquarters(0);
+
+            // A factory site half built, a finished logistics centre, a hangar slot being built.
+            var factory = session.BuildingCatalog.Get("ground_factory");
+            var logistics = session.BuildingCatalog.Get("logistics_center");
+            Vector3 Spot(AirRTS.Data.BuildingDefinition d, float startAngle)
+            {
+                for (float r = 120f; r < 650f; r += 30f)
+                    for (int a = 0; a < 24; a++)
+                    {
+                        float ang = (startAngle + a * 15f) * Mathf.Deg2Rad;
+                        Vector2 p = hq.Area.Centre + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * r;
+                        if (sim.CheckPlacement(0, d, p, 45f, -1, out _) == "") return new Vector3(p.x, 0, p.y);
+                    }
+                return Vector3.zero;
+            }
+            var site = sim.Execute(GameCommand.Build(0, factory, Spot(factory, 90f), 45f, -1, null));
+            var log = sim.Execute(GameCommand.Build(0, logistics, Spot(logistics, 180f), 45f, -1, null));
+            var slot = sim.Sockets.First(s => s.Faction == 0 && s.Kind == "hangar" && s.IsFree);
+            sim.Execute(GameCommand.Build(0, session.BuildingCatalog.Get("hangar"), Vector3.zero, 0f, slot.Index, null));
+            for (int i = 0; i < (int)(logistics.buildTime / sim.TickSeconds) + 2; i++) sim.Tick();
+            var hangar = sim.BuildingsOf(0).First(b => b.Def.id == "hangar" && b.Complete);
+            sim.Execute(GameCommand.Produce(0, hangar.Id, session.Catalog.Get("air_recon")));
+            sel.SelectBuilding(site.Created);
+
+            // Ghost for a radar station, valid spot.
+            placement.Begin(session.BuildingCatalog.Get("radar_station"));
+            placement.Preview(Spot(session.BuildingCatalog.Get("radar_station"), 300f));
+
+            rts.JumpTo(hq.Area.Centre + new Vector2(260, -120));
+            rts.SetHeightImmediate(650f);
+            for (int i = 0; i < 10; i++) yield return null;
+            Shot(cam, "p03_base_construction.png");
+
+            placement.End();
+            rts.Step(new AirRTS.CameraSystem.CameraInput { ToggleStrategic = true }, 1f / 30f);
+            for (int i = 0; i < 90; i++) { rts.Step(default, 1f / 30f); yield return null; }
+            Shot(cam, "p03_strategic.png");
         }
 
         internal static void Shot(Camera cam, string file)

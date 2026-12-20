@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1e5406cf9d243d34b948f6324450f0fb, type: 3}
+  m_Name: Building_ground_factory
+  m_EditorClassIdentifier: AirRTS.Runtime::AirRTS.Data.BuildingDefinition
+  id: ground_factory
+  displayName: "Kara arac\u0131 fabrikas\u0131"
+  category: "\xDCretim"
+  cost: 1500
+  buildTime: 45
+  maxHp: 1500
+  techLevel: 1
+  placement: 1
+  socketKind: 
+  footprint: {x: 60, y: 50}
+  height: 16
+  airCapacity: 0
+  groundCapacity: 0
+  sightRange: 600
+  produces:
+  - {fileID: 11400000, guid: bd707f6f254f10640a0282525793e03f, type: 2}
+  - {fileID: 11400000, guid: 0ccd9ecbfea4085428f9b87454ce07fa, type: 2}
+  - {fileID: 11400000, guid: ee2c50abae70bef4a9ad1e635f9f58d8, type: 2}
+  - {fileID: 11400000, guid: 015ab1436a84e5c4f8280d708ca05150, type: 2}
+  - {fileID: 11400000, guid: 0381b1f3354aff848b39cd16b28028c4, type: 2}

@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1e5406cf9d243d34b948f6324450f0fb, type: 3}
+  m_Name: Building_helipad
+  m_EditorClassIdentifier: AirRTS.Runtime::AirRTS.Data.BuildingDefinition
+  id: helipad
+  displayName: Helikopter pisti
+  category: "Havac\u0131l\u0131k"
+  cost: 400
+  buildTime: 20
+  maxHp: 500
+  techLevel: 1
+  placement: 0
+  socketKind: helipad
+  footprint: {x: 30, y: 30}
+  height: 1
+  airCapacity: 0
+  groundCapacity: 0
+  sightRange: 600
+  produces:
+  - {fileID: 11400000, guid: edbd0e6b38cd454458391f3c5e3bb50b, type: 2}
+  - {fileID: 11400000, guid: 67506756d60e8974e938f1cc1716f8c5, type: 2}

@@ -13,7 +13,7 @@ namespace AirRTS.Core
     /// Advances in fixed ticks so results do not depend on frame rate. Views and input
     /// read it and send <see cref="GameCommand"/>s; nothing else writes unit state.
     /// </summary>
-    public sealed class Simulation
+    public sealed partial class Simulation
     {
         /// <summary>Number of factions in the prototype (A and B share the unit list).</summary>
         public const int FactionCount = 2;
@@ -43,6 +43,7 @@ namespace AirRTS.Core
             Map = map;
             Fords = map != null ? FordCrossing.FromMap(map) : new List<FordCrossing>();
             TickSeconds = tickSeconds;
+            for (int f = 0; f < FactionCount; f++) Economy[f] = new FactionEconomy();
         }
 
         /// <summary>All living units.</summary>
@@ -63,6 +64,7 @@ namespace AirRTS.Core
             var u = new UnitState(new UnitId(_nextId++), faction, def, new Vector3(position.x, y, position.y), heading);
             _units.Add(u);
             _byId[u.Id.Value] = u;
+            Economy[faction].Used[(int)FactionEconomy.KindOf(def)] += def.capacityCost;
             UnitSpawned?.Invoke(u);
             return u;
         }
@@ -75,6 +77,7 @@ namespace AirRTS.Core
             _units.Remove(u);
             _byId.Remove(u.Id.Value);
             foreach (var g in _groups) g.Members.Remove(u.Id);
+            Economy[u.Faction].Used[(int)FactionEconomy.KindOf(u.Def)] -= u.Def.capacityCost;
             UnitRemoved?.Invoke(u);
         }
 
@@ -97,6 +100,7 @@ namespace AirRTS.Core
         {
             float dt = TickSeconds;
             for (int i = 0; i < _units.Count; i++) UnitMovement.Step(_units[i], Terrain, dt);
+            TickBuildings(dt);
             Time += dt;
             TickCount++;
         }
@@ -108,6 +112,12 @@ namespace AirRTS.Core
         public CommandResult Execute(GameCommand cmd)
         {
             if (cmd == null) return new CommandResult(0, 0, "no command");
+            switch (cmd.Type)
+            {
+                case CommandType.Build: return ExecuteBuild(cmd);
+                case CommandType.Produce: return ExecuteProduce(cmd);
+                case CommandType.Cancel: return ExecuteCancel(cmd);
+            }
             var units = new List<UnitState>();
             int rejected = 0;
             string reason = "";

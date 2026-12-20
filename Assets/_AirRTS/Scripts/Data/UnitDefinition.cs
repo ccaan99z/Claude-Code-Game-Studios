@@ -33,10 +33,14 @@ namespace AirRTS.Data
         [Min(1)] public float maxHp = 100f;
         [Min(0)] public int ammoCapacity = 20;
 
-        [Header("Economy (used from P0.3)")]
+        [Header("Economy")]
         [Min(0)] public int price = 100;
         [Min(0)] public int capacityCost = 1;
         [Range(1, 3)] public int techLevel = 1;
+        [Tooltip("Seconds a production structure needs for one unit.")]
+        [Min(0)] public float buildTime = 20f;
+        [Tooltip("Data format version written by the game data builder (lets it fill fields added later).")]
+        [HideInInspector] public int dataVersion;
 
         [Header("Movement")]
         [Tooltip("Top speed, m/s.")]
@@ -96,6 +100,7 @@ namespace AirRTS.Data
             if (IsAir && cruiseAltitude <= 0f) return $"{id}: air unit needs a cruise altitude";
             if (category == UnitCategory.Air != IsAir) return $"{id}: category and movement disagree";
             if (category == UnitCategory.Building && movementKind != MovementKind.None) return $"{id}: buildings do not move";
+            if (price <= 0 || capacityCost <= 0 || buildTime <= 0f) return $"{id}: producible units need price, capacity cost and build time";
             if (damage > 0f && (attackRange <= 0f || targets == TargetMask.None)) return $"{id}: weapon without range or targets";
             return "";
         }

@@ -1,0 +1,48 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace AirRTS.Data
+{
+    /// <summary>
+    /// Match rules shared by both factions (technical plan §3.1 GameRules): starting
+    /// money, build areas, queue size and the main base's airfield layout. Values are
+    /// prototype placeholders (GDD §4.1: tuned in playtests).
+    /// </summary>
+    [CreateAssetMenu(menuName = "AirRTS/Game Rules", fileName = "GameRules")]
+    public sealed class GameRules : ScriptableObject
+    {
+        /// <summary>One planned airfield slot, in the base's local frame (x right, y towards the map centre).</summary>
+        [Serializable]
+        public sealed class SocketDef
+        {
+            public string kind = "hangar";
+            public Vector2 local;
+            [Tooltip("Extra yaw on top of the base's facing, degrees.")]
+            public float yaw;
+            public Vector2 size = new Vector2(50f, 60f);
+            [Tooltip("Building id standing here at match start, or empty.")]
+            public string startingBuilding = "";
+        }
+
+        [Header("Economy")]
+        [Min(0)] public int startingMoney = 6000;
+        [Tooltip("Production orders a structure may hold at once.")]
+        [Min(1)] public int maxQueue = 5;
+
+        [Header("Construction")]
+        [Tooltip("Inside this radius around its own command building a faction builds with the base's own crews (GDD §5.1).")]
+        [Min(0)] public float baseBuildRadius = 700f;
+        [Tooltip("Outside the base, sites must be within this distance of an own builder unit.")]
+        [Min(0)] public float builderBuildRadius = 400f;
+        [Tooltip("A builder works on a site when it is this close to the site's edge.")]
+        [Min(1)] public float builderWorkRange = 60f;
+        [Tooltip("Largest height difference across a footprint, as a fraction of its longest side.")]
+        [Range(0.01f, 1f)] public float maxFootprintSlope = 0.12f;
+        [Tooltip("Free space kept between structures, m.")]
+        [Min(0)] public float buildingGap = 6f;
+
+        [Header("Main base layout")]
+        public List<SocketDef> baseSockets = new List<SocketDef>();
+    }
+}

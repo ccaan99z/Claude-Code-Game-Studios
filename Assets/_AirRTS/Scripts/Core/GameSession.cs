@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AirRTS.Buildings;
 using AirRTS.Data;
 using AirRTS.Units;
 using UnityEngine;
@@ -15,6 +16,8 @@ namespace AirRTS.Core
         [SerializeField] SandboxBootstrap _bootstrap;
         [SerializeField] UnitCatalog _catalog;
         [SerializeField] SandboxScenario _scenario;
+        [SerializeField] GameRules _rules;
+        [SerializeField] BuildingCatalog _buildingCatalog;
         [Tooltip("Lit material the grey-box unit models are tinted from.")]
         [SerializeField] Material _unitMaterial;
         [Tooltip("Unlit material for strategic symbols and selection rings.")]
@@ -24,11 +27,13 @@ namespace AirRTS.Core
         [SerializeField] float _timeScale = 1f;
 
         readonly Dictionary<int, UnitView> _views = new Dictionary<int, UnitView>();
-        Transform _viewRoot;
+        readonly Dictionary<int, BuildingView> _buildingViews = new Dictionary<int, BuildingView>();
+        Transform _viewRoot, _buildingRoot;
 
         public Simulation Sim { get; private set; }
         public SandboxBootstrap Bootstrap => _bootstrap;
         public UnitCatalog Catalog => _catalog;
+        public BuildingCatalog BuildingCatalog => _buildingCatalog;
         public float TimeScale { get => _timeScale; set => _timeScale = Mathf.Clamp(value, 0f, 8f); }
 
         /// <summary>Raised after the starting forces exist.</summary>
@@ -44,16 +49,27 @@ namespace AirRTS.Core
             _symbolMaterial = symbolMaterial;
         }
 
+        /// <summary>Sets the economy data the scene builder serialises (P0.3).</summary>
+        public void ConfigureEconomy(GameRules rules, BuildingCatalog buildings)
+        {
+            _rules = rules;
+            _buildingCatalog = buildings;
+        }
+
         void Awake()
         {
             Sim = new Simulation(_bootstrap.Terrain, _bootstrap.Map);
             _viewRoot = new GameObject("Units").transform;
+            _buildingRoot = new GameObject("Buildings").transform;
             Sim.UnitSpawned += CreateView;
             Sim.UnitRemoved += RemoveView;
+            Sim.BuildingAdded += CreateBuildingView;
+            Sim.BuildingRemoved += RemoveBuildingView;
         }
 
         void Start()
         {
+            if (_rules != null && _buildingCatalog != null) Sim.SetupEconomy(_rules, _buildingCatalog);
             if (_scenario != null) SpawnScenario(_scenario);
             Started?.Invoke();
         }
@@ -87,6 +103,29 @@ namespace AirRTS.Core
             bool strategic = _bootstrap.StrategicView != null && _bootstrap.StrategicView.ShowingStrategic;
             float a = Sim.Interpolation;
             foreach (var v in _views.Values) v.Sync(a, strategic);
+            foreach (var b in _buildingViews.Values) b.Sync(strategic);
+        }
+
+        /// <summary>The view of a structure, or null.</summary>
+        public BuildingView BuildingViewOf(UnitId id) => _buildingViews.TryGetValue(id.Value, out var v) ? v : null;
+
+        /// <summary>All structure views.</summary>
+        public IEnumerable<BuildingView> BuildingViews => _buildingViews.Values;
+
+        void CreateBuildingView(BuildingState b)
+        {
+            var go = new GameObject();
+            go.transform.SetParent(_buildingRoot, false);
+            var view = go.AddComponent<BuildingView>();
+            view.Initialize(b, _unitMaterial, _symbolMaterial, _symbolSize);
+            _buildingViews[b.Id.Value] = view;
+        }
+
+        void RemoveBuildingView(BuildingState b)
+        {
+            if (!_buildingViews.TryGetValue(b.Id.Value, out var v)) return;
+            _buildingViews.Remove(b.Id.Value);
+            if (v != null) Destroy(v.gameObject);
         }
 
         /// <summary>The view of a unit, or null.</summary>

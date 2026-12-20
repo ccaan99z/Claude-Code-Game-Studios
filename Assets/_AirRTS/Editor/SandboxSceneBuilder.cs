@@ -71,8 +71,7 @@ namespace AirRTS.EditorTools
             // Normal-view extras: water and grey-box start areas.
             var normalOnly = new List<GameObject>();
             normalOnly.Add(CreateWater(map));
-            normalOnly.Add(CreateStartArea(map, field, 0, FactionAColor));
-            normalOnly.Add(CreateStartArea(map, field, 1, FactionBColor));
+            // Base structures are simulation entities from P0.3 (GameSession creates their views).
             normalOnly.Add(CreateFordMarkers(map, field));
 
             // Strategic-only layer.
@@ -104,8 +103,10 @@ namespace AirRTS.EditorTools
             var gameGo = new GameObject("GameSession");
             var session = gameGo.AddComponent<GameSession>();
             session.Configure(bootstrap, catalog, GameDataBuilder.Scenario, unitMat, symbolMat);
+            session.ConfigureEconomy(GameDataBuilder.Rules, GameDataBuilder.Buildings);
             var selection = gameGo.AddComponent<SelectionController>();
             selection.Configure(session, cam);
+            gameGo.AddComponent<BuildPlacementController>().Configure(session, selection, symbolMat);
             gameGo.AddComponent<GameHud>().Configure(session, selection);
 
             BeforeSave?.Invoke(bootstrap);
@@ -225,27 +226,6 @@ namespace AirRTS.EditorTools
             mat.SetFloat("_Smoothness", 0.85f);
             go.GetComponent<MeshRenderer>().sharedMaterial = mat;
             return go;
-        }
-
-        private static GameObject CreateStartArea(MapDefinition map, HeightField field, int faction, Color color)
-        {
-            Vector2 c = map.GetStartArea(faction);
-            float ground = field.SampleMeters(c.x, c.y);
-            var root = new GameObject(faction == 0 ? "StartArea_A" : "StartArea_B").transform;
-            root.position = new Vector3(c.x, ground, c.y);
-            // Faction B faces the opposite way so both layouts are point mirrors.
-            root.rotation = Quaternion.Euler(0f, faction == 0 ? 45f : 225f, 0f);
-
-            var concrete = CreateMaterial("Universal Render Pipeline/Lit", new Color(0.55f, 0.55f, 0.53f), $"{PlaceholderDir}/Concrete.mat");
-            var team = CreateMaterial("Universal Render Pipeline/Lit", color, $"{PlaceholderDir}/Faction_{(faction == 0 ? "A" : "B")}.mat");
-
-            Box(root, "Runway", new Vector3(0f, 0.3f, 0f), new Vector3(45f, 0.6f, 700f), concrete);
-            Box(root, "Taxiway", new Vector3(70f, 0.25f, 0f), new Vector3(20f, 0.5f, 600f), concrete);
-            for (int i = 0; i < 3; i++)
-                Box(root, $"Hangar_{i}", new Vector3(140f, 9f, -150f + i * 80f), new Vector3(50f, 18f, 60f), team);
-            Box(root, "CommandBuilding", new Vector3(-120f, 12f, 120f), new Vector3(40f, 24f, 40f), team);
-            Box(root, "ControlTower", new Vector3(110f, 15f, 200f), new Vector3(10f, 30f, 10f), concrete);
-            return root.gameObject;
         }
 
         private static GameObject CreateStrategicLayer(MapDefinition map, HeightField field)

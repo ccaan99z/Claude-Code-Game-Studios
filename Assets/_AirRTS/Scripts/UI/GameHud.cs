@@ -1,9 +1,14 @@
 using System.Collections.Generic;
 using System.Text;
+using AirRTS.Buildings;
 using AirRTS.Core;
+using AirRTS.Data;
+using AirRTS.Orders;
 using AirRTS.InputControl;
 using AirRTS.Units;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 namespace AirRTS.UI
@@ -18,7 +23,13 @@ namespace AirRTS.UI
         [SerializeField] GameSession _session;
         [SerializeField] SelectionController _selection;
 
-        Text _top, _bottom, _help, _message;
+        BuildPlacementController _placement;
+        Text _top, _bottom, _help, _message, _commandText;
+        RectTransform _commandButtons;
+        Font _font;
+        string _commandKey = "";
+        readonly List<(Text label, int index)> _queueLabels = new List<(Text, int)>();
+        readonly List<Button> _buttons = new List<Button>();
         RectTransform _dragBox;
         readonly StringBuilder _sb = new StringBuilder();
 
@@ -30,6 +41,17 @@ namespace AirRTS.UI
 
         /// <summary>The top bar text (tests).</summary>
         public string TopText => _top != null ? _top.text : "";
+        /// <summary>The command panel text (tests).</summary>
+        public string CommandText => _commandText != null ? _commandText.text : "";
+        /// <summary>Labels of the command panel's buttons (tests).</summary>
+        public IEnumerable<string> ButtonLabels { get { foreach (var b in _buttons) if (b != null) yield return b.GetComponentInChildren<Text>().text; } }
+        /// <summary>Presses the command button whose label starts with <paramref name="prefix"/> (tests).</summary>
+        public bool Press(string prefix)
+        {
+            foreach (var b in _buttons)
+                if (b != null && b.GetComponentInChildren<Text>().text.StartsWith(prefix)) { b.onClick.Invoke(); return true; }
+            return false;
+        }
         /// <summary>The selection panel text (tests).</summary>
         public string SelectionText => _bottom != null ? _bottom.text : "";
 
@@ -45,6 +67,28 @@ namespace AirRTS.UI
             scaler.referenceResolution = new Vector2(1920, 1080);
             scaler.matchWidthOrHeight = 0.5f;
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            _font = font;
+            _placement = GetComponent<BuildPlacementController>();
+            canvasGo.AddComponent<GraphicRaycaster>();
+            if (FindAnyObjectByType<EventSystem>() == null)
+            {
+                var es = new GameObject("EventSystem", typeof(EventSystem));
+                es.AddComponent<InputSystemUIInputModule>();
+            }
+
+            var command = Panel(canvasGo.transform, "Commands", new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 220), new Vector2(330, 760));
+            command.GetComponent<Image>().raycastTarget = true;
+            _commandText = Label(command, font, 17, TextAnchor.UpperLeft, new Vector2(12, -8));
+            ((RectTransform)_commandText.transform).offsetMin = new Vector2(12, 360);
+            var buttonsGo = new GameObject("Buttons", typeof(RectTransform));
+            buttonsGo.transform.SetParent(command, false);
+            _commandButtons = (RectTransform)buttonsGo.transform;
+            _commandButtons.anchorMin = new Vector2(0, 0); _commandButtons.anchorMax = new Vector2(1, 0);
+            _commandButtons.pivot = new Vector2(0.5f, 0);
+            _commandButtons.offsetMin = new Vector2(10, 8); _commandButtons.offsetMax = new Vector2(-10, 360);
+            var layout = buttonsGo.AddComponent<VerticalLayoutGroup>();
+            layout.spacing = 3; layout.childControlHeight = true; layout.childControlWidth = true;
+            layout.childForceExpandHeight = false; layout.childAlignment = TextAnchor.LowerCenter;
 
             var topBar = Panel(canvasGo.transform, "Top", new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -44), Vector2.zero);
             _top = Label(topBar, font, 22, TextAnchor.MiddleLeft, new Vector2(16, 0));
@@ -60,7 +104,8 @@ namespace AirRTS.UI
                 "H: dur   Ctrl+1..9: grup kur   1..9: grubu seç\n" +
                 "F9: tarafı değiştir (A/B)   +/-: oyun hızı\n" +
                 "WASD/oklar: kaydır   Q/E, orta tuş: döndür   Tekerlek, R/F: yakınlaş\n" +
-                "Tab/M: stratejik harita   F1–F6: Astra efektleri";
+                "Tab/M: stratejik harita   F1–F6: Astra efektleri\n" +
+                "Yapı/inşaat aracı seç: soldaki düğmelerle üret / inşa et. Yerleştirme: sol tık, Shift tekrar, X döndür, sağ tık/Esc iptal";
 
             var msgGo = new GameObject("Message", typeof(RectTransform));
             msgGo.transform.SetParent(canvasGo.transform, false);
@@ -125,7 +170,9 @@ namespace AirRTS.UI
             string side = f == 0 ? "<color=#5b8cff>A (mavi)</color>" : "<color=#ff5b4d>B (kırmızı)</color>";
             float speed = _session.TimeScale;
             _top.supportRichText = true;
-            _top.text = $"Kontrol: {side}    Birlik: {own}    Rakip: {enemy}    Süre: {FormatTime(sim.Time)}    Hız: x{speed:0.#}";
+            var e = sim.Economy[f];
+            _top.text = $"Kontrol: {side}    Para: {e.Money}    Hava: {Cap(e, CapacityKind.Air)}    Kara: {Cap(e, CapacityKind.Ground)}    Birlik: {own}    Rakip: {enemy}    Süre: {FormatTime(sim.Time)}    Hız: x{speed:0.#}";
+            UpdateCommands(sim, f);
 
             _sb.Clear();
             var counts = new SortedDictionary<string, int>();
@@ -160,6 +207,122 @@ namespace AirRTS.UI
                 _dragBox.anchoredPosition = new Vector2(drag.Value.xMin * sx, drag.Value.yMin * sy);
                 _dragBox.sizeDelta = new Vector2(drag.Value.width * sx, drag.Value.height * sy);
             }
+        }
+
+        static string Cap(FactionEconomy e, CapacityKind k)
+        {
+            int i = (int)k;
+            string res = e.Reserved[i] > 0 ? $" (+{e.Reserved[i]})" : "";
+            string col = e.Free(k) <= 0 ? "#ff8a70" : "#d8f0e0";
+            return $"<color={col}>{e.Used[i]}{res}/{e.Limit[i]}</color>";
+        }
+
+        // ------------------------------------------------------------ command panel
+
+        void UpdateCommands(Simulation sim, int faction)
+        {
+            var b = _selection.SelectedBuildingState;
+            bool builder = false;
+            foreach (var u in _selection.SelectedUnits) if (u.Def.canBuild) { builder = true; break; }
+            string key = _placement != null && _placement.Active != null ? "place" :
+                         b != null ? $"b{b.Id.Value}:{b.Complete}:{b.Queue.Count}" :
+                         builder ? "builder" : "none";
+            if (key != _commandKey) { _commandKey = key; RebuildButtons(sim, faction, b, builder); }
+
+            _sb.Clear();
+            if (_placement != null && _placement.Active != null)
+            {
+                var a = _placement.Active;
+                _sb.Append($"<b>Yerleştiriliyor: {a.displayName}</b>\nBedel: {a.cost}   Süre: {a.buildTime:0} sn\n");
+                _sb.Append(_placement.Reason == "" ? "<color=#7dff8a>Buraya kurulabilir.</color>" : $"<color=#ff8a70>{SelectionController.Translate(_placement.Reason)}</color>");
+                _sb.Append("\n\nSol tık: yerleştir   Shift: devam\nX: döndür   Sağ tık / Esc: iptal");
+            }
+            else if (b != null)
+            {
+                _sb.Append($"<b>{b.Def.displayName}</b>\nHP {b.Hp:0}/{b.Def.maxHp:0}\n");
+                if (!b.Complete)
+                {
+                    _sb.Append($"İnşaat: %{b.Progress * 100f:0}  ");
+                    _sb.Append(b.Working ? "(çalışılıyor)" : "<color=#ffcf60>(inşaat aracı bekleniyor)</color>");
+                }
+                else
+                {
+                    if (b.Def.airCapacity > 0) _sb.Append($"Hava kapasitesi +{b.Def.airCapacity}\n");
+                    if (b.Def.groundCapacity > 0) _sb.Append($"Kara kapasitesi +{b.Def.groundCapacity}\n");
+                    if (b.Def.produces.Count > 0) _sb.Append(b.Queue.Count == 0 ? "Üretim kuyruğu boş." : $"Kuyruk: {b.Queue.Count}/{sim.Rules?.maxQueue ?? 5}");
+                }
+                foreach (var (label, index) in _queueLabels)
+                    if (label != null && index < b.Queue.Count)
+                        label.text = $"İptal: {b.Queue[index].Unit.displayName}" + (index == 0 ? $"  %{b.Queue[0].Progress * 100f:0}" : "");
+            }
+            else if (builder) _sb.Append("<b>İnşaat</b>\nÜs içinde ana binanın ekipleri inşa eder.\nÜs dışında seçili inşaat aracı sahaya gider.");
+            else _sb.Append("Bir yapı ya da inşaat aracı seç.\n\nYapıya tıklayınca üretim, inşaat aracını seçince inşaat düğmeleri çıkar.");
+            _commandText.supportRichText = true;
+            _commandText.text = _sb.ToString();
+        }
+
+        void RebuildButtons(Simulation sim, int faction, BuildingState b, bool builder)
+        {
+            foreach (Transform c in _commandButtons) Destroy(c.gameObject);
+            _buttons.Clear();
+            _queueLabels.Clear();
+            if (_placement != null && _placement.Active != null)
+            {
+                AddButton("İptal", () => _placement.End());
+                return;
+            }
+            if (b != null)
+            {
+                if (!b.Complete)
+                {
+                    AddButton("İnşaatı iptal et (para iade)", () => _selection.Issue(GameCommand.Cancel(faction, b.Id, -1)));
+                    return;
+                }
+                foreach (var u in b.Def.produces)
+                {
+                    var unit = u;
+                    AddButton($"{unit.displayName}  {unit.price}₺  kap {unit.capacityCost}  {unit.buildTime:0}sn",
+                        () => _selection.Issue(GameCommand.Produce(faction, b.Id, unit)));
+                }
+                for (int i = 0; i < b.Queue.Count; i++)
+                {
+                    int index = i;
+                    var btn = AddButton($"İptal: {b.Queue[i].Unit.displayName}", () => _selection.Issue(GameCommand.Cancel(faction, b.Id, index)));
+                    _queueLabels.Add((btn.GetComponentInChildren<Text>(), index));
+                }
+                if (b.Def.socketKind == "hq") AddBuildButtons(sim);
+                return;
+            }
+            if (builder) AddBuildButtons(sim);
+        }
+
+        void AddBuildButtons(Simulation sim)
+        {
+            if (sim.BuildingCatalog == null || _placement == null) return;
+            foreach (var d in sim.BuildingCatalog.buildings)
+            {
+                if (d == null || !d.Buildable) continue;
+                var def = d;
+                AddButton($"İnşa: {def.displayName}  {def.cost}₺", () => _placement.Begin(def));
+            }
+        }
+
+        Button AddButton(string label, UnityEngine.Events.UnityAction onClick)
+        {
+            var go = new GameObject("Button", typeof(RectTransform));
+            go.transform.SetParent(_commandButtons, false);
+            var img = go.AddComponent<Image>();
+            img.color = new Color(0.16f, 0.22f, 0.24f, 0.95f);
+            var btn = go.AddComponent<Button>();
+            btn.targetGraphic = img;
+            btn.onClick.AddListener(onClick);
+            var le = go.AddComponent<LayoutElement>();
+            le.preferredHeight = 22;
+            var t = Label((RectTransform)go.transform, _font, 14, TextAnchor.MiddleLeft, new Vector2(8, 0));
+            ((RectTransform)t.transform).offsetMin = new Vector2(8, 0);
+            t.text = label;
+            _buttons.Add(btn);
+            return btn;
         }
 
         static string Status(UnitState u)

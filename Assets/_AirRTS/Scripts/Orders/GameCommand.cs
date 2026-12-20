@@ -1,11 +1,21 @@
 using System.Collections.Generic;
+using AirRTS.Data;
 using AirRTS.Units;
 using UnityEngine;
 
 namespace AirRTS.Orders
 {
     /// <summary>Kinds of player order (GDD §6.1: move, attack, stop; grouping is client-side).</summary>
-    public enum CommandType { Move = 0, Stop = 1, Attack = 2 }
+    public enum CommandType
+    {
+        Move = 0, Stop = 1, Attack = 2,
+        /// <summary>Place a construction site (P0.3); Units are the builders sent to it.</summary>
+        Build = 3,
+        /// <summary>Queue a unit at a production structure (TargetEntity).</summary>
+        Produce = 4,
+        /// <summary>Cancel the queue item QueueIndex of TargetEntity, or the site itself when it is unfinished and QueueIndex is -1.</summary>
+        Cancel = 5,
+    }
 
     /// <summary>
     /// An order as the input layer sends it (technical plan §3: orders carry positions and
@@ -19,6 +29,26 @@ namespace AirRTS.Orders
         public readonly List<UnitId> Units = new List<UnitId>();
         public Vector3 TargetPosition;
         public UnitId TargetEntity;
+        public BuildingDefinition Building;
+        public UnitDefinition Unit;
+        /// <summary>Build: structure yaw in degrees (free placement only).</summary>
+        public float Yaw;
+        /// <summary>Build: airfield socket index for socket structures, otherwise -1.</summary>
+        public int Socket = -1;
+        public int QueueIndex = -1;
+
+        public static GameCommand Build(int faction, BuildingDefinition building, Vector3 position, float yaw, int socket, IEnumerable<UnitId> builders)
+        {
+            var c = new GameCommand { Type = CommandType.Build, IssuerFaction = faction, Building = building, TargetPosition = position, Yaw = yaw, Socket = socket };
+            if (builders != null) c.Units.AddRange(builders);
+            return c;
+        }
+
+        public static GameCommand Produce(int faction, UnitId building, UnitDefinition unit) =>
+            new GameCommand { Type = CommandType.Produce, IssuerFaction = faction, TargetEntity = building, Unit = unit };
+
+        public static GameCommand Cancel(int faction, UnitId building, int queueIndex) =>
+            new GameCommand { Type = CommandType.Cancel, IssuerFaction = faction, TargetEntity = building, QueueIndex = queueIndex };
 
         public static GameCommand Move(int faction, IEnumerable<UnitId> units, Vector3 position)
         {
@@ -50,10 +80,14 @@ namespace AirRTS.Orders
         /// <summary>Units refused, with the last reason.</summary>
         public readonly int Rejected;
         public readonly string Reason;
-        public CommandResult(int accepted, int rejected, string reason)
+        /// <summary>Build: the new site's id.</summary>
+        public readonly UnitId Created;
+        public CommandResult(int accepted, int rejected, string reason, UnitId created = default)
         {
-            Accepted = accepted; Rejected = rejected; Reason = reason;
+            Accepted = accepted; Rejected = rejected; Reason = reason; Created = created;
         }
+        public static CommandResult Done(UnitId created = default) => new CommandResult(1, 0, "", created);
+        public static CommandResult Refused(string reason) => new CommandResult(0, 1, reason);
         public bool Ok => Accepted > 0 && Rejected == 0;
     }
 
