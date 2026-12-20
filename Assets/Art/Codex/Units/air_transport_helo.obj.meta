@@ -1,0 +1,26 @@
+fileFormatVersion: 2
+guid: 58673dea4eb5966f369343c28cfffc4b
+ModelImporter:
+  serializedVersion: 22200
+  internalIDToNameTable:
+  - first:
+      43: 4300000
+    second: Armor
+  materials:
+    materialImportMode: 0
+  meshes:
+    globalScale: 1
+    useFileUnits: 0
+    useFileScale: 0
+    fileIdsGeneration: 0
+    importPhysicalCameras: 0
+    addColliders: 0
+    weldVertices: 0
+  tangentSpace:
+    normalSmoothAngle: 0
+    normalImportMode: 1
+    tangentImportMode: 0
+  animationType: 0
+  importAnimation: 0
+  externalObjects: {}
+  userData:
