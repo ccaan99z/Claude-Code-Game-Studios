@@ -61,6 +61,23 @@ namespace AirRTS.World
                 float t = Mathf.InverseLerp(halfWidth, halfWidth + def.riverBankWidth, distToRiver);
                 float bank = SmoothStep(t);
                 h = Mathf.Lerp(def.riverBedHeight, h, bank);
+
+                // Fords: raise the bed just above the water so ground units can cross.
+                // Offsets come in +d/-d pairs, which keeps the point symmetry.
+                if (def.fordAlongOffsets != null)
+                {
+                    float fordHeight = def.waterLevel + def.fordClearance;
+                    foreach (float d in def.fordAlongOffsets)
+                    {
+                        float near = Mathf.Min(Mathf.Abs(along - d), Mathf.Abs(along + d));
+                        float half = def.fordWidth * 0.5f;
+                        if (near < half + def.riverBankWidth && h < fordHeight)
+                        {
+                            float k = 1f - SmoothStep(Mathf.InverseLerp(half, half + def.riverBankWidth, near));
+                            h = Mathf.Lerp(h, fordHeight, k);
+                        }
+                    }
+                }
             }
 
             // Flat start areas (A and its mirror B). Both are evaluated so the mirror

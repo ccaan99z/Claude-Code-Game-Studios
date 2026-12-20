@@ -1,5 +1,8 @@
 using System.Collections.Generic;
 using AirRTS.Core;
+using AirRTS.Data;
+using AirRTS.InputControl;
+using AirRTS.Units;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering.Universal;
@@ -20,164 +23,148 @@ namespace Astra
         /// <summary>The GDD id for an Astra type, or null.</summary>
         public static string GddUnitId(int astraType) =>
             astraType >= 0 && astraType < GddUnitIds.Length ? GddUnitIds[astraType] : null;
+
+        /// <summary>The Astra type index for a GDD unit id, or -1.</summary>
+        public static int AstraType(string gddUnitId) =>
+            string.IsNullOrEmpty(gddUnitId) ? -1 : System.Array.IndexOf(GddUnitIds, gddUnitId);
     }
 
     /// <summary>
-    /// Brings the Astra aircraft models and effects into the P0.1 sandbox without
-    /// taking over its systems: heights come from the sandbox's shared TerrainQuery,
-    /// the camera stays the RTS camera, and the strategic symbols are registered with
-    /// the existing StrategicViewController. Aircraft circle their start area as a
-    /// visual preview; real movement and orders arrive in P0.2.
-    /// F1–F6 play the six Astra effects on the lead friendly aircraft.
+    /// Art layer for the game's units: supplies the Astra models for the unit types in
+    /// <see cref="AstraUnitCatalog"/> (with the Stripe material tinted in the faction
+    /// colour) and plays Astra effects when units fire or are destroyed. It owns no units
+    /// and changes no game state. F1–F6 preview the six effects on the first selected
+    /// unit (or the first own aircraft).
     /// </summary>
-    [DefaultExecutionOrder(100)]
-    public sealed class AstraSandboxBridge : MonoBehaviour
+    [DefaultExecutionOrder(-60)]
+    public sealed class AstraSandboxBridge : MonoBehaviour, IUnitVisualProvider, IUnitEffectProvider
     {
-        /// <summary>One previewed aircraft.</summary>
-        public sealed class Aircraft
-        {
-            public Transform Model;
-            public int Type;
-            public int Faction;
-            public float Angle;
-            public float Radius;
-            public GameObject Marker;
-            /// <summary>Mirrors Astra's Flight.ammo (8 - type). Not wired to combat yet.</summary>
-            public int Ammo;
-        }
-
-        const int Sahin = 0, Kuzgun = 2;
-        static readonly Color Friendly = new Color(.19f, .89f, .94f), Hostile = new Color(1f, .37f, .28f);
-
         [SerializeField] SandboxBootstrap _bootstrap;
-        [Tooltip("Height above the ground under each aircraft, metres.")]
-        [SerializeField] float _altitudeAboveGround = 350f;
-        [SerializeField] float _orbitRadius = 650f;
-        [Tooltip("Fixed-wing aircraft never hover (GDD §6.1): they keep this speed, m/s.")]
-        [SerializeField] float _cruiseSpeed = 110f;
-        [SerializeField] float _markerSize = 180f;
         [Tooltip("Turn on post-processing on the RTS camera so the Astra Grade volume applies.")]
         [SerializeField] bool _enablePostProcessing = true;
 
-        readonly List<Aircraft> _aircraft = new List<Aircraft>();
         AstraEffectPlayer _effects;
-        Material _friendlyMat, _hostileMat;
+        GameSession _session;
+        SelectionController _selection;
+        readonly Dictionary<(Material, int), Material> _stripes = new Dictionary<(Material, int), Material>();
 
-        /// <summary>The previewed aircraft, friendly first.</summary>
-        public IReadOnlyList<Aircraft> AircraftList => _aircraft;
-
-        /// <summary>The effect player the F-keys use.</summary>
+        /// <summary>The effect player the F-keys and combat events use.</summary>
         public AstraEffectPlayer Effects => _effects;
 
-        /// <summary>Sets the sandbox this bridge reads from (used by the editor hook).</summary>
+        /// <summary>Sets the sandbox this bridge belongs to (used by the editor hook).</summary>
         public void Configure(SandboxBootstrap bootstrap) => _bootstrap = bootstrap;
 
-        void Start()
+        void Awake()
         {
-            if (_bootstrap == null || _bootstrap.Terrain == null)
-            {
-                Debug.LogError("[Astra] AstraSandboxBridge needs an initialised SandboxBootstrap.");
-                enabled = false;
-                return;
-            }
-
+            // Runs before GameSession (order -50) spawns the starting forces.
+            UnitVisuals.Register((IUnitVisualProvider)this);
+            UnitVisuals.Register((IUnitEffectProvider)this);
             var fx = new GameObject("Effects");
             fx.transform.SetParent(transform, false);
             _effects = fx.AddComponent<AstraEffectPlayer>();
-            var unlit = Shader.Find("Universal Render Pipeline/Unlit");
-            _friendlyMat = new Material(unlit) { name = "Astra Friendly Symbol" };
-            _friendlyMat.SetColor("_BaseColor", Friendly);
-            _hostileMat = new Material(unlit) { name = "Astra Hostile Symbol" };
-            _hostileMat.SetColor("_BaseColor", Hostile);
+        }
 
-            // Only types that map to a GDD unit: 3 fighters + 1 recon for A, 1 + 1 for B.
-            Spawn(Sahin, 0, 0f);
-            Spawn(Sahin, 0, Mathf.PI * 0.5f);
-            Spawn(Sahin, 0, Mathf.PI);
-            Spawn(Kuzgun, 0, Mathf.PI * 1.5f);
-            Spawn(Sahin, 1, 0f);
-            Spawn(Kuzgun, 1, Mathf.PI);
-
-            if (_enablePostProcessing && _bootstrap.CameraController != null &&
+        void Start()
+        {
+            _session = FindAnyObjectByType<GameSession>();
+            _selection = FindAnyObjectByType<SelectionController>();
+            if (_enablePostProcessing && _bootstrap != null && _bootstrap.CameraController != null &&
                 _bootstrap.CameraController.TryGetComponent(out Camera cam))
             {
                 cam.GetUniversalAdditionalCameraData().renderPostProcessing = true;
                 cam.allowHDR = true;
             }
-            UpdateAircraft(0f);
         }
 
-        /// <summary>Spawns one aircraft circling the start area of <paramref name="faction"/>.</summary>
-        public Aircraft Spawn(int type, int faction, float startAngle)
+        void OnDestroy()
         {
+            UnitVisuals.Unregister((IUnitVisualProvider)this);
+            UnitVisuals.Unregister((IUnitEffectProvider)this);
+            foreach (var m in _stripes.Values) if (m) Destroy(m);
+        }
+
+        /// <inheritdoc/>
+        public GameObject CreateModel(UnitDefinition def, int faction, Transform parent)
+        {
+            int type = AstraUnitCatalog.AstraType(def.id);
+            if (type < 0) return null;
             var prefab = Resources.Load<GameObject>("Astra/" + AstraDemo.Types[type]);
             if (prefab == null)
             {
                 Debug.LogError($"[Astra] Prefab Resources/Astra/{AstraDemo.Types[type]} missing. Run Tools > Astra > Create Visual Demo.");
                 return null;
             }
-            var model = Instantiate(prefab, transform);
-            model.name = $"{AstraDemo.Types[type]}_{(faction == 0 ? "A" : "B")}";
+            var go = Instantiate(prefab, parent);
+            go.name = "Model";
+            go.transform.localPosition = Vector3.zero;
+            go.transform.localRotation = Quaternion.identity;
+            TintStripes(go, faction);
+            return go;
+        }
 
-            var marker = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            Destroy(marker.GetComponent<Collider>());
-            marker.name = model.name + "_Symbol";
-            marker.transform.SetParent(transform, false);
-            marker.transform.localScale = Vector3.one * _markerSize;
-            marker.GetComponent<MeshRenderer>().sharedMaterial = faction == 0 ? _friendlyMat : _hostileMat;
-            _bootstrap.StrategicView.RegisterLayerObject(marker, true);
-
-            var a = new Aircraft
+        void TintStripes(GameObject go, int faction)
+        {
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
             {
-                Model = model.transform, Type = type, Faction = faction, Angle = startAngle,
-                Radius = _orbitRadius * (1f + 0.12f * (_aircraft.Count % 3)), Marker = marker, Ammo = 8 - type,
-            };
-            _aircraft.Add(a);
-            return a;
+                var mats = r.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] == null || !mats[i].name.StartsWith("Stripe")) continue;
+                    var key = (mats[i], faction);
+                    if (!_stripes.TryGetValue(key, out var team))
+                    {
+                        team = new Material(mats[i]) { name = "Stripe " + faction };
+                        team.color = UnitVisuals.FactionColors[faction];
+                        _stripes[key] = team;
+                    }
+                    mats[i] = team;
+                    changed = true;
+                }
+                if (changed) r.sharedMaterials = mats;
+            }
+        }
+
+        /// <inheritdoc/>
+        public void OnFired(UnitView attacker, UnitView target)
+        {
+            if (attacker == null || attacker.Hidden) return;
+            var kind = attacker.State.Def.movementKind == MovementKind.FixedWing ? AstraEffect.Missile : AstraEffect.Tracer;
+            _effects.Preview(kind, attacker.transform);
+        }
+
+        /// <inheritdoc/>
+        public void OnDestroyed(UnitView unit)
+        {
+            if (unit == null || unit.Hidden) return;
+            _effects.Preview(unit.State.Def.IsAir ? AstraEffect.CrashSmoke : AstraEffect.Explosion, unit.transform);
         }
 
         void Update()
         {
-            UpdateAircraft(Time.deltaTime);
             var kb = Keyboard.current;
-            if (kb == null || _aircraft.Count == 0) return;
+            if (kb == null) return;
             var keys = new[] { kb.f1Key, kb.f2Key, kb.f3Key, kb.f4Key, kb.f5Key, kb.f6Key };
             for (int i = 0; i < keys.Length; i++)
                 if (keys[i].wasPressedThisFrame) PlayEffect((AstraEffect)i);
         }
 
-        /// <summary>Plays an effect on the lead friendly aircraft. A missile uses one round if any remain.</summary>
+        /// <summary>Plays an effect on the first selected unit, or on the first own aircraft.</summary>
         public void PlayEffect(AstraEffect kind)
         {
-            var lead = _aircraft.Find(x => x.Faction == 0);
-            if (lead == null) return;
-            if (kind == AstraEffect.Missile && lead.Ammo > 0) lead.Ammo--;
-            _effects.Preview(kind, lead.Model);
+            var view = PreviewTarget();
+            if (view != null) _effects.Preview(kind, view.transform);
         }
 
-        void UpdateAircraft(float dt)
+        UnitView PreviewTarget()
         {
-            var terrain = _bootstrap.Terrain;
-            var map = _bootstrap.Map;
-            foreach (var a in _aircraft)
-            {
-                Vector2 c = map.GetStartArea(a.Faction);
-                a.Angle += _cruiseSpeed / a.Radius * dt;
-                var p = c + new Vector2(Mathf.Cos(a.Angle), Mathf.Sin(a.Angle)) * a.Radius;
-                float ground = terrain.GetHeight(p.x, p.y);
-                var pos = new Vector3(p.x, ground + _altitudeAboveGround, p.y);
-                // Tangent of a counter-clockwise circle, banked into the turn.
-                var heading = new Vector3(-Mathf.Sin(a.Angle), 0f, Mathf.Cos(a.Angle));
-                a.Model.SetPositionAndRotation(pos, Quaternion.LookRotation(heading) * Quaternion.Euler(0f, 0f, 20f));
-                a.Marker.transform.SetPositionAndRotation(new Vector3(p.x, ground + 40f, p.y),
-                    Quaternion.Euler(90f, Mathf.Atan2(heading.x, heading.z) * Mathf.Rad2Deg + 45f, 0f));
-            }
-        }
-
-        void OnDestroy()
-        {
-            if (_friendlyMat) Destroy(_friendlyMat);
-            if (_hostileMat) Destroy(_hostileMat);
+            if (_session == null) return null;
+            if (_selection != null)
+                foreach (var u in _selection.SelectedUnits) return _session.ViewOf(u.Id);
+            int f = _selection != null ? _selection.ControlledFaction : 0;
+            foreach (var v in _session.Views)
+                if (v.State.Faction == f && v.State.Def.IsAir) return v;
+            return null;
         }
     }
 }

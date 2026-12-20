@@ -2,7 +2,8 @@
     "name": "AirRTS.Runtime",
     "rootNamespace": "AirRTS",
     "references": [
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

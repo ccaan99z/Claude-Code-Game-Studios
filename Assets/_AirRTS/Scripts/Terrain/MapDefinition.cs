@@ -57,6 +57,14 @@ namespace AirRTS.World
         public float riverMeanderAmplitude = 350f;
         public float riverMeanderWavelength = 2600f;
 
+        [Header("Fords (shallow crossings; a ford at +d along the river has its mirror at -d)")]
+        [Tooltip("Positions of the fords along the river axis, metres from the map centre. Each value adds a mirrored pair.")]
+        public float[] fordAlongOffsets = { 1500f };
+        [Tooltip("Width of a ford along the river, metres.")]
+        public float fordWidth = 140f;
+        [Tooltip("Ford surface height above the water level, metres.")]
+        public float fordClearance = 3f;
+
         [Header("Start areas (faction B is the point mirror of faction A)")]
         public Vector2 startAreaA = new Vector2(1600f, 1600f);
         public float startAreaRadius = 450f;
@@ -80,6 +88,41 @@ namespace AirRTS.World
 
         /// <summary>Returns the start area of faction 0 (A) or 1 (B).</summary>
         public Vector2 GetStartArea(int factionIndex) => factionIndex == 0 ? startAreaA : StartAreaB;
+
+        /// <summary>River centre-line offset across the axis at a given distance along it.</summary>
+        public float RiverMeander(float along) =>
+            riverMeanderAmplitude * Mathf.Sin(along * 2f * Mathf.PI / riverMeanderWavelength);
+
+        /// <summary>World XZ of a point given river-axis coordinates (along, across).</summary>
+        public Vector2 RiverToWorld(float along, float across)
+        {
+            const float invSqrt2 = 0.70710678f;
+            return new Vector2((along + across) * invSqrt2 + mapSizeMeters * 0.5f,
+                               (across - along) * invSqrt2 + mapSizeMeters * 0.5f);
+        }
+
+        /// <summary>Number of fords (each offset gives a mirrored pair).</summary>
+        public int FordCount => fordAlongOffsets == null ? 0 : fordAlongOffsets.Length * 2;
+
+        /// <summary>World XZ of ford <paramref name="i"/>. Ford 2k+1 is the point mirror of ford 2k.</summary>
+        public Vector2 GetFord(int i)
+        {
+            float along = fordAlongOffsets[i / 2] * (i % 2 == 0 ? 1f : -1f);
+            return RiverToWorld(along, RiverMeander(along));
+        }
+
+        /// <summary>
+        /// Bank points on either side of ford <paramref name="i"/>, on the ford's axis.
+        /// Ground routes enter at one and leave at the other.
+        /// </summary>
+        public void GetFordBanks(int i, out Vector2 bankLow, out Vector2 bankHigh)
+        {
+            float along = fordAlongOffsets[i / 2] * (i % 2 == 0 ? 1f : -1f);
+            float centre = RiverMeander(along);
+            float reach = riverWidth * 0.5f + riverBankWidth * 0.8f;
+            bankLow = RiverToWorld(along, centre - reach);
+            bankHigh = RiverToWorld(along, centre + reach);
+        }
 
         /// <summary>True when the per-tile resolution is one Unity's TerrainData accepts.</summary>
         public bool HasValidResolution()

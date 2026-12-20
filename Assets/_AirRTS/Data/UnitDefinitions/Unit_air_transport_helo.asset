@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 43dd3e7fe1634964ab2c7d4d0e1d8aa0, type: 3}
+  m_Name: Unit_air_transport_helo
+  m_EditorClassIdentifier: AirRTS.Runtime::AirRTS.Data.UnitDefinition
+  id: air_transport_helo
+  displayName: Nakliye helikopteri
+  reference: Nakliye helikopteri
+  category: 1
+  movementKind: 2
+  maxHp: 140
+  ammoCapacity: 0
+  price: 400
+  capacityCost: 2
+  techLevel: 1
+  maxSpeed: 55
+  minSpeed: 0
+  acceleration: 12
+  turnRateDegrees: 55
+  cruiseAltitude: 80
+  sightRange: 800
+  attackRange: 0
+  damage: 0
+  cooldown: 2
+  targets: 0
+  canCapture: 0
+  canBuild: 0
+  carriesSupply: 1
+  radius: 9

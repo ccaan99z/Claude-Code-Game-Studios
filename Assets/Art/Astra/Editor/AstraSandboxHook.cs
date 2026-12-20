@@ -41,7 +41,7 @@ namespace Astra
                 volume.isGlobal = true;
                 volume.sharedProfile = profile;
             }
-            Debug.Log("[Astra] Added AstraVisuals (aircraft preview, symbols, grade volume) to the sandbox.");
+            Debug.Log("[Astra] Added AstraVisuals (fighter/recon models, effects, grade volume) to the sandbox.");
         }
 
         /// <summary>Builds the Astra prefabs if needed, then rebuilds the sandbox with them.</summary>

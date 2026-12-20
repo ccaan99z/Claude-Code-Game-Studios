@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using System.IO;
 using AirRTS.CameraSystem;
 using AirRTS.Core;
+using AirRTS.InputControl;
+using AirRTS.UI;
 using AirRTS.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -71,6 +73,7 @@ namespace AirRTS.EditorTools
             normalOnly.Add(CreateWater(map));
             normalOnly.Add(CreateStartArea(map, field, 0, FactionAColor));
             normalOnly.Add(CreateStartArea(map, field, 1, FactionBColor));
+            normalOnly.Add(CreateFordMarkers(map, field));
 
             // Strategic-only layer.
             var strategicOnly = new List<GameObject> { CreateStrategicLayer(map, field) };
@@ -93,6 +96,17 @@ namespace AirRTS.EditorTools
             controller.JumpTo(map.startAreaA);
             strategicView.Initialize(controller);
             foreach (var go in strategicOnly) go.SetActive(false);
+
+            // Match: simulation, units, selection and HUD (P0.2).
+            var catalog = GameDataBuilder.Build();
+            Material unitMat = CreateMaterial("Universal Render Pipeline/Lit", Color.white, $"{PlaceholderDir}/UnitLit.mat");
+            Material symbolMat = CreateMaterial("Universal Render Pipeline/Unlit", Color.white, $"{PlaceholderDir}/SymbolUnlit.mat");
+            var gameGo = new GameObject("GameSession");
+            var session = gameGo.AddComponent<GameSession>();
+            session.Configure(bootstrap, catalog, GameDataBuilder.Scenario, unitMat, symbolMat);
+            var selection = gameGo.AddComponent<SelectionController>();
+            selection.Configure(session, cam);
+            gameGo.AddComponent<GameHud>().Configure(session, selection);
 
             BeforeSave?.Invoke(bootstrap);
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -275,6 +289,25 @@ namespace AirRTS.EditorTools
                 sym.transform.position = new Vector3(c.x, field.SampleMeters(c.x, c.y) + 15f, c.y);
                 sym.transform.localScale = new Vector3(260f, 2f, 260f);
                 sym.GetComponent<MeshRenderer>().sharedMaterial = symbolMat;
+            }
+            return root;
+        }
+
+        /// <summary>Stone markers on both banks of every ford, so crossings are easy to spot.</summary>
+        private static GameObject CreateFordMarkers(MapDefinition map, HeightField field)
+        {
+            var root = new GameObject("Fords");
+            Material mat = CreateMaterial("Universal Render Pipeline/Lit", new Color(0.62f, 0.6f, 0.55f), $"{PlaceholderDir}/Ford.mat");
+            for (int i = 0; i < map.FordCount; i++)
+            {
+                map.GetFordBanks(i, out Vector2 lo, out Vector2 hi);
+                foreach (var p in new[] { lo, hi })
+                {
+                    Vector2 side = (hi - lo).normalized;
+                    Vector2 perp = new Vector2(-side.y, side.x) * (map.fordWidth * 0.5f);
+                    foreach (var q in new[] { p + perp, p - perp })
+                        Box(root.transform, $"FordPost_{i}", new Vector3(q.x, field.SampleMeters(q.x, q.y) + 4f, q.y), new Vector3(6f, 8f, 6f), mat);
+                }
             }
             return root;
         }

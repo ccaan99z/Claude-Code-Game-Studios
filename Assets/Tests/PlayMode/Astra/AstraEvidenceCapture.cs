@@ -56,10 +56,12 @@ namespace Astra.Tests
             var sandboxCam = rts.GetComponent<Camera>();
             rts.ReadDeviceInput = false;
             yield return Settle();
-            yield return Measure("Sandbox normal view (6 aircraft)", sandboxCam);
+            yield return Measure("Sandbox normal view (both starting forces)", sandboxCam);
 
             rts.enabled = false;
-            var lead = bridge.AircraftList[0].Model;
+            var session = Object.FindAnyObjectByType<GameSession>();
+            Transform lead = null;
+            foreach (var v in session.Views) if (v.State.Def.id == "air_fighter" && v.State.Faction == 0) { lead = v.transform; break; }
             var q = Quaternion.Euler(18f, lead.eulerAngles.y + 35f, 0f);
             sandboxCam.transform.SetPositionAndRotation(lead.position - q * Vector3.forward * 110f, q);
             Shot(sandboxCam, "astra_sandbox_close.png");
@@ -73,7 +75,6 @@ namespace Astra.Tests
             bridge.PlayEffect(AstraEffect.Explosion);
             bridge.PlayEffect(AstraEffect.Flares);
             yield return new WaitForSeconds(0.4f);
-            lead = bridge.AircraftList[0].Model;
             q = Quaternion.Euler(18f, lead.eulerAngles.y + 35f, 0f);
             sandboxCam.transform.SetPositionAndRotation(lead.position - q * Vector3.forward * 140f, q);
             Shot(sandboxCam, "astra_sandbox_effects.png");

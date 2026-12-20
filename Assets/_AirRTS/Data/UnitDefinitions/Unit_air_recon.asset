@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 43dd3e7fe1634964ab2c7d4d0e1d8aa0, type: 3}
+  m_Name: Unit_air_recon
+  m_EditorClassIdentifier: AirRTS.Runtime::AirRTS.Data.UnitDefinition
+  id: air_recon
+  displayName: "Ke\u015Fif u\xE7a\u011F\u0131"
+  reference: Astra Kuzgun
+  category: 1
+  movementKind: 3
+  maxHp: 80
+  ammoCapacity: 0
+  price: 500
+  capacityCost: 1
+  techLevel: 1
+  maxSpeed: 140
+  minSpeed: 60
+  acceleration: 25
+  turnRateDegrees: 24
+  cruiseAltitude: 600
+  sightRange: 2600
+  attackRange: 0
+  damage: 0
+  cooldown: 2
+  targets: 0
+  canCapture: 0
+  canBuild: 0
+  carriesSupply: 0
+  radius: 8

@@ -27,10 +27,11 @@ Durum tarihi: 2026-12-20. Unity 6.7 LTS (6000.7.1f1), URP 17.7.0.
 ## Sandbox'a bağlantı
 
 `AirRTS/P0.1/Build Sandbox Scene` (veya `AirRTS/Astra/Rebuild Sandbox With Astra Visuals`) sahneye `AstraVisuals` ekler:
-- A bölgesinde 4 dost (3 Şahin + 1 Kuzgun), B bölgesinde 2 düşman (1 Şahin + 1 Kuzgun). Yükseklik paylaşılan `ITerrainQuery`'den, zemin + 350 m. Sabit kanat havada durmaz kuralı için sabit hızla daire çiziyorlar (P0.2'de gerçek hareket/emir gelecek).
-- Her uçağın stratejik görünümde turkuaz/kırmızı sembolü var, mevcut `StrategicViewController`'a kayıtlı.
+- P0.2'den itibaren köprü kendi uçağını yaratmıyor. Birimleri oyunun simülasyonu (`GameSession`) oluşturuyor; köprü `IUnitVisualProvider` olarak `air_fighter` için Şahin, `air_recon` için Kuzgun modelini veriyor ve "Stripe" malzemesini takım rengine boyuyor. Diğer birimler gri kutu modelde kalıyor.
+- `IUnitEffectProvider` olarak ateş ve yok olma anında Astra efektlerini oynatıyor (P0.4'te savaşla bağlanacak).
+- Stratejik görünüm sembolleri artık `UnitView` tarafında, tüm birimler için.
 - Global Volume ile Astra `Grade` (bloom, vignette, renk ayarı), RTS kamerasında post-process açık.
-- F1–F6: lider dost uçakta efekt önizleme (Missile mühimmattan 1 düşer). 1–6 tuşları ileride kontrol grupları için boş bırakıldı.
+- F1–F6: seçili ilk birimde (yoksa ilk dost uçakta) efekt önizleme.
 
 ## Çakışmalar ve açık kararlar
 

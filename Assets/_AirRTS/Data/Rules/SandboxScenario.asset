@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 450bb5e0165f7fb428b11ca7df7db6c2, type: 3}
+  m_Name: SandboxScenario
+  m_EditorClassIdentifier: AirRTS.Runtime::AirRTS.Data.SandboxScenario
+  startingForces:
+  - unit: {fileID: 11400000, guid: bd707f6f254f10640a0282525793e03f, type: 2}
+    count: 1
+    offset: {x: 260, y: 120}
+    spacing: {x: 0, y: 0}
+  - unit: {fileID: 11400000, guid: e0b0fbca5a4cda740b4b76092cd00f08, type: 2}
+    count: 1
+    offset: {x: 200, y: -60}
+    spacing: {x: 0, y: 0}
+  - unit: {fileID: 11400000, guid: 0ccd9ecbfea4085428f9b87454ce07fa, type: 2}
+    count: 1
+    offset: {x: 150, y: -120}
+    spacing: {x: 0, y: 0}
+  - unit: {fileID: 11400000, guid: 015ab1436a84e5c4f8280d708ca05150, type: 2}
+    count: 3
+    offset: {x: 320, y: 220}
+    spacing: {x: 30, y: -30}
+  - unit: {fileID: 11400000, guid: ee2c50abae70bef4a9ad1e635f9f58d8, type: 2}
+    count: 2
+    offset: {x: 260, y: 280}
+    spacing: {x: 30, y: -30}
+  - unit: {fileID: 11400000, guid: 0381b1f3354aff848b39cd16b28028c4, type: 2}
+    count: 1
+    offset: {x: 120, y: 200}
+    spacing: {x: 0, y: 0}
+  - unit: {fileID: 11400000, guid: edbd0e6b38cd454458391f3c5e3bb50b, type: 2}
+    count: 2
+    offset: {x: -120, y: 160}
+    spacing: {x: 40, y: 0}
+  - unit: {fileID: 11400000, guid: 67506756d60e8974e938f1cc1716f8c5, type: 2}
+    count: 1
+    offset: {x: -160, y: 80}
+    spacing: {x: 0, y: 0}
+  - unit: {fileID: 11400000, guid: 98d88d6e14cc18c45bede8ed7282e434, type: 2}
+    count: 2
+    offset: {x: 0, y: 0}
+    spacing: {x: 0, y: 220}
+  - unit: {fileID: 11400000, guid: 2fa2bbf8a98949d4b98f64d349c7f445, type: 2}
+    count: 1
+    offset: {x: -300, y: -300}
+    spacing: {x: 0, y: 0}

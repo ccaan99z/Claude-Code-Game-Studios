@@ -1,0 +1,260 @@
+using System.Collections.Generic;
+using AirRTS.Core;
+using AirRTS.Orders;
+using AirRTS.Units;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace AirRTS.InputControl
+{
+    /// <summary>
+    /// Mouse and keyboard selection and orders for the sandbox (GDD §6.1, §11: one tester
+    /// may control both factions). Turns input into <see cref="GameCommand"/>s; the
+    /// simulation decides whether they are valid.
+    ///
+    /// Left click / drag: select own units (Shift adds). Right click: move (or attack an
+    /// enemy, from P0.4). H: stop. Ctrl+1..9: make group. 1..9: select group.
+    /// F9: switch the controlled faction. Avoids every camera key.
+    /// </summary>
+    public sealed class SelectionController : MonoBehaviour
+    {
+        [SerializeField] GameSession _session;
+        [SerializeField] Camera _camera;
+        [Tooltip("Pixels a press may travel before it becomes a box selection.")]
+        [SerializeField] float _dragThreshold = 6f;
+        [Tooltip("Read the mouse and keyboard. Off in automated tests.")]
+        [SerializeField] bool _readDeviceInput = true;
+
+        readonly List<UnitId> _selected = new List<UnitId>();
+        readonly Dictionary<int, int>[] _groupKeys = { new Dictionary<int, int>(), new Dictionary<int, int>() };
+        Vector2 _pressPos;
+        bool _pressing;
+
+        /// <summary>Faction the player currently controls.</summary>
+        public int ControlledFaction { get; private set; }
+        /// <summary>Currently selected unit ids (alive or not; see <see cref="SelectedUnits"/>).</summary>
+        public IReadOnlyList<UnitId> Selected => _selected;
+        /// <summary>The screen rectangle being dragged, if any.</summary>
+        public Rect? DragRect { get; private set; }
+        /// <summary>Last command outcome, for the HUD.</summary>
+        public string LastMessage { get; private set; } = "";
+
+        public bool ReadDeviceInput { get => _readDeviceInput; set => _readDeviceInput = value; }
+
+        public event System.Action<int> FactionChanged;
+
+        public void Configure(GameSession session, Camera cam) { _session = session; _camera = cam; }
+
+        /// <summary>Living selected units.</summary>
+        public IEnumerable<UnitState> SelectedUnits
+        {
+            get
+            {
+                foreach (var id in _selected)
+                {
+                    var u = _session.Sim.Get(id);
+                    if (u != null) yield return u;
+                }
+            }
+        }
+
+        void Update()
+        {
+            if (_session == null || _session.Sim == null) return;
+            _selected.RemoveAll(id => _session.Sim.Get(id) == null);
+            if (_readDeviceInput) ReadInput();
+            RefreshRings();
+        }
+
+        void ReadInput()
+        {
+            var mouse = Mouse.current;
+            var kb = Keyboard.current;
+            if (kb != null)
+            {
+                if (kb.f9Key.wasPressedThisFrame) SetControlledFaction(1 - ControlledFaction, true);
+                if (kb.hKey.wasPressedThisFrame) Issue(GameCommand.Stop(ControlledFaction, _selected));
+                if (kb.equalsKey.wasPressedThisFrame || kb.numpadPlusKey.wasPressedThisFrame) _session.TimeScale = _session.TimeScale >= 1f ? _session.TimeScale * 2f : 1f;
+                if (kb.minusKey.wasPressedThisFrame || kb.numpadMinusKey.wasPressedThisFrame) _session.TimeScale = _session.TimeScale > 1f ? _session.TimeScale * 0.5f : 1f;
+                bool ctrl = kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed;
+                for (int n = 1; n <= 9; n++)
+                {
+                    var key = kb[Key.Digit1 + (n - 1)];
+                    if (!key.wasPressedThisFrame) continue;
+                    if (ctrl) AssignGroup(n); else SelectGroup(n);
+                }
+            }
+            if (mouse == null) return;
+            Vector2 pos = mouse.position.ReadValue();
+            bool shift = kb != null && (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed);
+
+            if (mouse.leftButton.wasPressedThisFrame) { _pressing = true; _pressPos = pos; }
+            if (_pressing)
+            {
+                if (Vector2.Distance(pos, _pressPos) > _dragThreshold)
+                    DragRect = Rect.MinMaxRect(Mathf.Min(pos.x, _pressPos.x), Mathf.Min(pos.y, _pressPos.y),
+                                               Mathf.Max(pos.x, _pressPos.x), Mathf.Max(pos.y, _pressPos.y));
+                if (mouse.leftButton.wasReleasedThisFrame)
+                {
+                    if (DragRect.HasValue) SelectInRect(DragRect.Value, shift);
+                    else ClickSelect(pos, shift);
+                    _pressing = false;
+                    DragRect = null;
+                }
+            }
+            if (mouse.rightButton.wasPressedThisFrame) RightClick(pos);
+        }
+
+        /// <summary>Changes the controlled faction and clears the selection.</summary>
+        public void SetControlledFaction(int faction, bool moveCamera)
+        {
+            ControlledFaction = Mathf.Clamp(faction, 0, Simulation.FactionCount - 1);
+            _selected.Clear();
+            if (moveCamera && _session.Bootstrap.CameraController != null)
+                _session.Bootstrap.CameraController.JumpTo(_session.Bootstrap.Map.GetStartArea(ControlledFaction));
+            LastMessage = ControlledFaction == 0 ? "Kontrol: A (mavi)" : "Kontrol: B (kırmızı)";
+            FactionChanged?.Invoke(ControlledFaction);
+        }
+
+        /// <summary>Selects own units whose screen position falls inside <paramref name="rect"/>.</summary>
+        public void SelectInRect(Rect rect, bool add)
+        {
+            if (!add) _selected.Clear();
+            foreach (var v in _session.Views)
+            {
+                var u = v.State;
+                if (u.Faction != ControlledFaction || v.Hidden) continue;
+                Vector3 sp = _camera.WorldToScreenPoint(v.transform.position);
+                if (sp.z > 0f && rect.Contains(new Vector2(sp.x, sp.y)) && !_selected.Contains(u.Id)) _selected.Add(u.Id);
+            }
+        }
+
+        /// <summary>Selects the own unit under the cursor (or clears the selection).</summary>
+        public void ClickSelect(Vector2 screen, bool add)
+        {
+            var v = PickView(screen, ownOnly: true);
+            if (!add) _selected.Clear();
+            if (v == null) return;
+            if (add && _selected.Contains(v.State.Id)) _selected.Remove(v.State.Id);
+            else _selected.Add(v.State.Id);
+        }
+
+        /// <summary>The visible unit view nearest to a screen point, within its on-screen size.</summary>
+        public UnitView PickView(Vector2 screen, bool ownOnly)
+        {
+            UnitView best = null;
+            float bestD = float.MaxValue;
+            foreach (var v in _session.Views)
+            {
+                if (v.Hidden || (ownOnly && v.State.Faction != ControlledFaction)) continue;
+                Vector3 sp = _camera.WorldToScreenPoint(v.transform.position);
+                if (sp.z <= 0f) continue;
+                float d = Vector2.Distance(screen, new Vector2(sp.x, sp.y));
+                float pick = Mathf.Max(18f, ScreenRadius(v, sp.z));
+                if (d < pick && d < bestD) { bestD = d; best = v; }
+            }
+            return best;
+        }
+
+        float ScreenRadius(UnitView v, float depth)
+        {
+            float worldR = v.State.Def.radius * (v.State.Def.movementKind == Data.MovementKind.FixedWing ? 2f : 1.5f);
+            if (_session.Bootstrap.StrategicView != null && _session.Bootstrap.StrategicView.ShowingStrategic) worldR = 70f;
+            float pxPerMetre = Screen.height / (2f * depth * Mathf.Tan(_camera.fieldOfView * 0.5f * Mathf.Deg2Rad));
+            return worldR * pxPerMetre;
+        }
+
+        void RightClick(Vector2 screen)
+        {
+            if (_selected.Count == 0) return;
+            var enemy = PickView(screen, ownOnly: false);
+            if (enemy != null && enemy.State.Faction != ControlledFaction)
+            {
+                Issue(GameCommand.Attack(ControlledFaction, _selected, enemy.State.Id));
+                return;
+            }
+            if (TryGroundPoint(screen, out Vector3 p)) Issue(GameCommand.Move(ControlledFaction, _selected, p));
+        }
+
+        /// <summary>Sends a command and remembers its outcome for the HUD.</summary>
+        public CommandResult Issue(GameCommand cmd)
+        {
+            if (cmd.Units.Count == 0) return default;
+            var r = _session.Sim.Execute(cmd);
+            LastMessage = r.Rejected > 0 ? $"{r.Accepted} birim emri aldı, {r.Rejected} reddedildi: {Translate(r.Reason)}" : "";
+            return r;
+        }
+
+        static string Translate(string reason) => reason switch
+        {
+            "no ground route" => "kara yolu yok",
+            "not your unit" => "birim senin değil",
+            "cannot move" => "hareket edemez",
+            "order not available yet" => "bu emir henüz yok",
+            "unit not found" => "birim yok",
+            _ => reason,
+        };
+
+        /// <summary>Ctrl+n: the selection becomes group n.</summary>
+        public void AssignGroup(int n)
+        {
+            if (_selected.Count == 0) return;
+            var g = _session.Sim.CreateGroup(ControlledFaction, _selected);
+            _groupKeys[ControlledFaction][n] = g.GroupId;
+            LastMessage = $"Grup {n}: {g.Members.Count} birim";
+        }
+
+        /// <summary>n: selects the living members of group n.</summary>
+        public void SelectGroup(int n)
+        {
+            _selected.Clear();
+            if (!_groupKeys[ControlledFaction].TryGetValue(n, out int gid)) return;
+            foreach (var g in _session.Sim.Groups)
+                if (g.GroupId == gid) _selected.AddRange(g.Members);
+        }
+
+        /// <summary>Replaces the selection (tests and tools).</summary>
+        public void SetSelection(IEnumerable<UnitId> ids)
+        {
+            _selected.Clear();
+            foreach (var id in ids)
+            {
+                var u = _session.Sim.Get(id);
+                if (u != null && u.Faction == ControlledFaction) _selected.Add(id);
+            }
+        }
+
+        /// <summary>Where a screen ray meets the terrain (ray-marched on the shared height data).</summary>
+        public bool TryGroundPoint(Vector2 screen, out Vector3 point)
+        {
+            Ray ray = _camera.ScreenPointToRay(screen);
+            var terrain = _session.Sim.Terrain;
+            float step = 10f;
+            Vector3 p = ray.origin;
+            for (int i = 0; i < 4000; i++)
+            {
+                Vector3 next = p + ray.direction * step;
+                if (next.y <= terrain.GetHeight(next.x, next.z))
+                {
+                    // Refine between p and next.
+                    for (int k = 0; k < 8; k++)
+                    {
+                        Vector3 mid = (p + next) * 0.5f;
+                        if (mid.y <= terrain.GetHeight(mid.x, mid.z)) next = mid; else p = mid;
+                    }
+                    point = next;
+                    return next.x >= 0f && next.z >= 0f && next.x <= terrain.MapSize && next.z <= terrain.MapSize;
+                }
+                p = next;
+                step = Mathf.Min(step * 1.02f, 60f);
+            }
+            point = default;
+            return false;
+        }
+
+        void RefreshRings()
+        {
+            foreach (var v in _session.Views) v.SetSelected(_selected.Contains(v.State.Id));
+        }
+    }
+}

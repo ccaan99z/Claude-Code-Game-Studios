@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b149ce5558f64fa4289484bdaad06c0e, type: 3}
+  m_Name: UnitCatalog
+  m_EditorClassIdentifier: AirRTS.Runtime::AirRTS.Data.UnitCatalog
+  units:
+  - {fileID: 11400000, guid: 98d88d6e14cc18c45bede8ed7282e434, type: 2}
+  - {fileID: 11400000, guid: edbd0e6b38cd454458391f3c5e3bb50b, type: 2}
+  - {fileID: 11400000, guid: 67506756d60e8974e938f1cc1716f8c5, type: 2}
+  - {fileID: 11400000, guid: 2fa2bbf8a98949d4b98f64d349c7f445, type: 2}
+  - {fileID: 11400000, guid: bd707f6f254f10640a0282525793e03f, type: 2}
+  - {fileID: 11400000, guid: 0ccd9ecbfea4085428f9b87454ce07fa, type: 2}
+  - {fileID: 11400000, guid: e0b0fbca5a4cda740b4b76092cd00f08, type: 2}
+  - {fileID: 11400000, guid: ee2c50abae70bef4a9ad1e635f9f58d8, type: 2}
+  - {fileID: 11400000, guid: 015ab1436a84e5c4f8280d708ca05150, type: 2}
+  - {fileID: 11400000, guid: 0381b1f3354aff848b39cd16b28028c4, type: 2}

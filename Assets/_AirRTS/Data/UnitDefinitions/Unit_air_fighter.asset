@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 43dd3e7fe1634964ab2c7d4d0e1d8aa0, type: 3}
+  m_Name: Unit_air_fighter
+  m_EditorClassIdentifier: AirRTS.Runtime::AirRTS.Data.UnitDefinition
+  id: air_fighter
+  displayName: "Avc\u0131 u\xE7a\u011F\u0131"
+  reference: "F-16C / Astra \u015Eahin"
+  category: 1
+  movementKind: 3
+  maxHp: 120
+  ammoCapacity: 6
+  price: 900
+  capacityCost: 2
+  techLevel: 1
+  maxSpeed: 160
+  minSpeed: 70
+  acceleration: 30
+  turnRateDegrees: 28
+  cruiseAltitude: 450
+  sightRange: 1500
+  attackRange: 900
+  damage: 45
+  cooldown: 4
+  targets: 2
+  canCapture: 0
+  canBuild: 0
+  carriesSupply: 0
+  radius: 8

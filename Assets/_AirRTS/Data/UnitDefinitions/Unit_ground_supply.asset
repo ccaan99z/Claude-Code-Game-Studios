@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 43dd3e7fe1634964ab2c7d4d0e1d8aa0, type: 3}
+  m_Name: Unit_ground_supply
+  m_EditorClassIdentifier: AirRTS.Runtime::AirRTS.Data.UnitDefinition
+  id: ground_supply
+  displayName: "\u0130kmal kamyonu"
+  reference: M35
+  category: 0
+  movementKind: 1
+  maxHp: 80
+  ammoCapacity: 0
+  price: 150
+  capacityCost: 1
+  techLevel: 1
+  maxSpeed: 20
+  minSpeed: 0
+  acceleration: 6
+  turnRateDegrees: 80
+  cruiseAltitude: 0
+  sightRange: 600
+  attackRange: 0
+  damage: 0
+  cooldown: 2
+  targets: 0
+  canCapture: 0
+  canBuild: 0
+  carriesSupply: 1
+  radius: 4.5

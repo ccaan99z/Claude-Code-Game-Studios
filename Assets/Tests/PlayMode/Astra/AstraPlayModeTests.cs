@@ -2,6 +2,7 @@
 using System.Collections;
 using AirRTS.CameraSystem;
 using AirRTS.Core;
+using AirRTS.Units;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -87,73 +88,43 @@ namespace Astra.Tests
             Object.Destroy(go);
         }
 
-        [UnityTest]
-        public IEnumerator Sandbox_BridgeFliesAircraftAboveSharedTerrain()
+        static UnitView FirstView(GameSession session, string unitId, int faction)
         {
-            yield return Load(SandboxScene);
-            var bootstrap = Object.FindAnyObjectByType<SandboxBootstrap>();
-            var bridge = Object.FindAnyObjectByType<AstraSandboxBridge>();
-            Assert.IsNotNull(bridge, "AstraVisuals missing from the sandbox scene");
-            Assert.AreEqual(6, bridge.AircraftList.Count);
-
-            var before = new Vector3[bridge.AircraftList.Count];
-            for (int i = 0; i < before.Length; i++) before[i] = bridge.AircraftList[i].Model.position;
-            yield return new WaitForSeconds(1f);
-
-            for (int i = 0; i < before.Length; i++)
-            {
-                var a = bridge.AircraftList[i];
-                var p = a.Model.position;
-                float ground = bootstrap.Terrain.GetHeight(p.x, p.z);
-                Assert.AreEqual(ground + 350f, p.y, 1f, $"{a.Model.name} altitude");
-                Assert.Greater(Vector3.Distance(before[i], p), 20f, $"{a.Model.name} is hovering");
-                Vector2 home = bootstrap.Map.GetStartArea(a.Faction);
-                Assert.Less(Vector2.Distance(home, new Vector2(p.x, p.z)), 1000f, $"{a.Model.name} left its area");
-            }
-            Assert.AreEqual(4, Count(bridge, 0));
-            Assert.AreEqual(2, Count(bridge, 1));
-            foreach (var a in bridge.AircraftList)
-                Assert.IsNotNull(AstraUnitCatalog.GddUnitId(a.Type), $"{a.Model.name} has no GDD unit");
-        }
-
-        static int Count(AstraSandboxBridge b, int faction)
-        {
-            int n = 0;
-            foreach (var a in b.AircraftList) if (a.Faction == faction) n++;
-            return n;
+            foreach (var v in session.Views)
+                if (v.State.Def.id == unitId && v.State.Faction == faction) return v;
+            return null;
         }
 
         [UnityTest]
-        public IEnumerator Sandbox_SymbolsFollowTheStrategicView()
+        public IEnumerator Sandbox_FighterAndReconUseAstraModelsWithTeamStripes()
         {
             yield return Load(SandboxScene);
-            var bootstrap = Object.FindAnyObjectByType<SandboxBootstrap>();
-            var bridge = Object.FindAnyObjectByType<AstraSandboxBridge>();
-            RTSCameraController cam = bootstrap.CameraController;
-            cam.ReadDeviceInput = false;
-            foreach (var a in bridge.AircraftList) Assert.IsFalse(a.Marker.activeSelf, "symbol shown in normal view");
-
-            cam.Step(new CameraInput { ToggleStrategic = true }, 1f / 30f);
-            for (int i = 0; i < 90; i++) { cam.Step(default, 1f / 30f); yield return null; }
-            Assert.IsTrue(bootstrap.StrategicView.ShowingStrategic);
-            foreach (var a in bridge.AircraftList) Assert.IsTrue(a.Marker.activeSelf, "symbol hidden in strategic view");
-
-            cam.Step(new CameraInput { ToggleStrategic = true }, 1f / 30f);
-            for (int i = 0; i < 90; i++) { cam.Step(default, 1f / 30f); yield return null; }
-            Assert.IsFalse(bootstrap.StrategicView.ShowingStrategic);
-            foreach (var a in bridge.AircraftList) Assert.IsFalse(a.Marker.activeSelf);
+            var session = Object.FindAnyObjectByType<GameSession>();
+            Assert.IsNotNull(Object.FindAnyObjectByType<AstraSandboxBridge>(), "AstraVisuals missing from the sandbox scene");
+            foreach (var id in new[] { "air_fighter", "air_recon" })
+                for (int f = 0; f < 2; f++)
+                {
+                    var v = FirstView(session, id, f);
+                    Assert.IsNotNull(v, $"{id} faction {f} not spawned");
+                    Assert.IsNotNull(v.Model.GetComponentInChildren<LODGroup>(), $"{id} is not using the Astra model");
+                    bool tinted = false;
+                    foreach (var r in v.Model.GetComponentsInChildren<Renderer>())
+                        foreach (var m in r.sharedMaterials)
+                            if (m != null && m.name == "Stripe " + f) tinted = true;
+                    Assert.IsTrue(tinted, $"{id} faction {f} stripe not tinted");
+                }
+            // Other types keep the grey-box models.
+            Assert.IsNull(FirstView(session, "ground_tank", 0).Model.GetComponentInChildren<LODGroup>());
         }
 
         [UnityTest]
-        public IEnumerator Sandbox_MissileEffectUsesOneRound()
+        public IEnumerator Sandbox_EffectKeysPlayOnAnOwnAircraft()
         {
             yield return Load(SandboxScene);
             var bridge = Object.FindAnyObjectByType<AstraSandboxBridge>();
-            var lead = bridge.AircraftList[0];
-            int ammo = lead.Ammo;
+            yield return null;
             bridge.PlayEffect(AstraEffect.Missile);
             yield return null;
-            Assert.AreEqual(ammo - 1, lead.Ammo);
             Assert.AreEqual(1, bridge.Effects.transform.childCount);
         }
     }
