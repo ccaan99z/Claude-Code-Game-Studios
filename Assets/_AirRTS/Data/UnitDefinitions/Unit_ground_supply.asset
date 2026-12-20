@@ -23,7 +23,7 @@ MonoBehaviour:
   capacityCost: 1
   techLevel: 1
   buildTime: 12
-  dataVersion: 4
+  dataVersion: 5
   cargoCapacity: 300
   maxSpeed: 20
   minSpeed: 0

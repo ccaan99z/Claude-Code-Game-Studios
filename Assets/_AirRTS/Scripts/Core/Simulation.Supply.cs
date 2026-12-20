@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using AirRTS.Buildings;
 using AirRTS.Data;
 using AirRTS.Orders;
@@ -126,6 +126,7 @@ namespace AirRTS.Core
 
         void Refill(UnitState u, float dt)
         {
+            if (u.Def.movementKind == MovementKind.FixedWing && u.Flight != FlightState.Parked) return;
             if (u.Ammo >= u.Def.ammoCapacity) { u.Refill = 0; return; }
             BuildingState store = null;
             UnitState truck = null;
@@ -175,7 +176,8 @@ namespace AirRTS.Core
         public string ReinforcementStatus(UnitGroup g)
         {
             if (!_jobs.TryGetValue(g, out var job)) return "";
-            return Connected[g.Faction].Contains(SectorAt(job.Site.Area.Centre)) ? "reinforcing" : "not connected";
+            if (!Connected[g.Faction].Contains(SectorAt(job.Site.Area.Centre))) return "not connected";
+            return job.Ticks <= 0 ? "no parking" : "reinforcing";
         }
 
         public string CheckReinforcement(int f, UnitGroup g, BuildingState b, out int cost, List<UnitDefinition> missing = null)
@@ -188,6 +190,7 @@ namespace AirRTS.Core
             if (b.Faction != f) return "not your building";
             if (!b.Complete) return "under construction";
             if (b.Def.id == "forward_airfield") return "forward base cannot reinforce";
+            if (b.UpgradeRemaining > 0) return "upgrading";
             if (!Connected[f].Contains(SectorAt(b.Area.Centre))) return "not connected";
             foreach (var id in g.Members)
                 if (b.Area.DistanceTo(Get(id).Flat) > Rules.reinforceRange) return "too far";
@@ -198,6 +201,7 @@ namespace AirRTS.Core
                 if (count <= 0) continue;
                 var def = b.Def.produces.Find(d => d != null && d.id == pair.Key);
                 if (def == null) return "cannot produce that";
+                if (def.techLevel > Economy[f].TechLevel) return "tech level too low";
                 cost += count * def.price;
                 for (int i = 0; i < count; i++) missing?.Add(def);
             }
@@ -243,15 +247,24 @@ namespace AirRTS.Core
                 var job = _jobs[group];
                 var b = job.Site;
                 var economy = Economy[group.Faction];
-                foreach (var def in job.Missing)
+                while (job.Missing.Count > 0)
                 {
-                    if (GetBuilding(b.Id) == null) { economy.Refund(def); continue; }
+                    var def = job.Missing[0];
+                    bool lost = GetBuilding(b.Id) == null;
+                    ParkingSpot spot = null;
+                    if (!lost && def.movementKind == MovementKind.FixedWing)
+                    {
+                        spot = FreeSpot(MainRunway(group.Faction));
+                        if (spot == null) break;
+                    }
+                    job.Missing.RemoveAt(0);
+                    if (lost) { economy.Refund(def); continue; }
                     economy.Commit(def);
-                    var unit = Spawn(def, group.Faction, b.Exit(CountNear(b.Exit(), 20f)), b.Area.Yaw - 90f);
+                    var unit = SpawnAt(def, group.Faction, spot?.Position ?? b.Exit(CountNear(b.Exit(), 20f)), b.Area.Yaw - 90f, spot);
                     group.Members.Add(unit.Id);
                     UnitProduced?.Invoke(b, unit);
                 }
-                _jobs.Remove(group);
+                if (job.Missing.Count == 0) _jobs.Remove(group);
             }
         }
     }

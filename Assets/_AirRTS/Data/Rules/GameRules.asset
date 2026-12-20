@@ -12,7 +12,24 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 278a5246a28468f4ba05ec14530b4f12, type: 3}
   m_Name: GameRules
   m_EditorClassIdentifier: AirRTS.Runtime::AirRTS.Data.GameRules
-  dataVersion: 1
+  upgrades:
+  - cost: 3000
+    seconds: 60
+    requires:
+    - control_tower
+    - ground_factory
+  - cost: 6000
+    seconds: 90
+    requires:
+    - radar_station
+    - logistics_center
+    - hangar
+    - hangar
+  airBonus: 4
+  groundBonus: 8
+  taxiSpeed: 12
+  runwayOccupySeconds: 8
+  dataVersion: 2
   captureSeconds: 20
   isolatedIncome: 0.5
   controlBonus: 0.5
@@ -33,48 +50,69 @@ MonoBehaviour:
   radarSweepInterval: 4
   radarPingDuration: 6
   baseSockets:
-  - kind: hq
+  - techLevel: 1
+    kind: hq
     local: {x: -160, y: 160}
     yaw: 0
     size: {x: 40, y: 40}
     startingBuilding: command_center
-  - kind: runway
+  - techLevel: 1
+    kind: runway
     local: {x: 32, y: 0}
     yaw: 0
     size: {x: 110, y: 720}
     startingBuilding: runway
-  - kind: tower
+  - techLevel: 1
+    kind: tower
     local: {x: 130, y: 270}
     yaw: 0
     size: {x: 12, y: 12}
     startingBuilding: control_tower
-  - kind: hangar
+  - techLevel: 1
+    kind: hangar
     local: {x: 150, y: -230}
     yaw: 0
     size: {x: 50, y: 60}
     startingBuilding: hangar
-  - kind: hangar
+  - techLevel: 1
+    kind: hangar
     local: {x: 150, y: -150}
     yaw: 0
     size: {x: 50, y: 60}
     startingBuilding: 
-  - kind: hangar
+  - techLevel: 2
+    kind: hangar
     local: {x: 150, y: -70}
     yaw: 0
     size: {x: 50, y: 60}
     startingBuilding: 
-  - kind: hangar
+  - techLevel: 3
+    kind: hangar
     local: {x: 150, y: 10}
     yaw: 0
     size: {x: 50, y: 60}
     startingBuilding: 
-  - kind: helipad
+  - techLevel: 1
+    kind: helipad
     local: {x: -120, y: -130}
     yaw: 0
     size: {x: 30, y: 30}
     startingBuilding: helipad
-  - kind: helipad
+  - techLevel: 2
+    kind: helipad
     local: {x: -120, y: -60}
     yaw: 0
     size: {x: 30, y: 30}
+    startingBuilding: 
+  - techLevel: 2
+    kind: parking
+    local: {x: 150, y: 100}
+    yaw: 0
+    size: {x: 32, y: 32}
+    startingBuilding: 
+  - techLevel: 3
+    kind: revetment
+    local: {x: 150, y: 165}
+    yaw: 0
+    size: {x: 32, y: 32}
     startingBuilding: 

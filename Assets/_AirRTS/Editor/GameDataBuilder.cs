@@ -1,4 +1,4 @@
-using AirRTS.Data;
+﻿using AirRTS.Data;
 using AirRTS.Core;
 using AirRTS.World;
 using AirRTS.Units;
@@ -23,7 +23,7 @@ namespace AirRTS.EditorTools
         public const string BuildingCatalogPath = BuildingDir + "/BuildingCatalog.asset";
         public const string RulesPath = SandboxSceneBuilder.Root + "/Data/Rules/GameRules.asset";
         /// <summary>Version 2 (P0.3) added UnitDefinition.buildTime; version 3 adopted the balance table's build times.</summary>
-        const int DataVersion = 4;
+        const int DataVersion = 5;
 
         [MenuItem("AirRTS/Data/Create Missing Game Data")]
         public static UnitCatalog Build()
@@ -36,13 +36,13 @@ namespace AirRTS.EditorTools
             {
                 Air(d, MovementKind.FixedWing, hp: 120, ammo: 6, max: 160, min: 70, accel: 30, turn: 28, alt: 450);
                 Weapon(d, sight: 1500, range: 900, damage: 45, cooldown: 4, TargetMask.Air);
-                Cost(d, 900, 2, 1, 60); d.radius = 8;
+                Cost(d, 900, 2, 2, 60); d.radius = 8;
             });
             Add(catalog, "air_attack_helo", "Saldırı helikopteri", "AH-1W", d =>
             {
                 Air(d, MovementKind.Helicopter, hp: 160, ammo: 16, max: 60, min: 0, accel: 14, turn: 70, alt: 60);
                 Weapon(d, sight: 1100, range: 700, damage: 30, cooldown: 3, TargetMask.Ground | TargetMask.Building);
-                Cost(d, 650, 2, 1, 45); d.radius = 7;
+                Cost(d, 650, 2, 2, 45); d.radius = 7;
             });
             Add(catalog, "air_transport_helo", "Nakliye helikopteri", "Nakliye helikopteri", d =>
             {
@@ -140,6 +140,8 @@ namespace AirRTS.EditorTools
             B(catalog, "radar_station", "Radar istasyonu", "Savunma", 700, 30, 500, PlacementKind.Free, "", 20, 20, 25, 0, 0, units);
             B(catalog, "aa_site", "Hava savunma tesisi", "Savunma", 800, 30, 800, PlacementKind.Free, "", 25, 25, 6, 0, 0, units);
             B(catalog, "sector_control", "Stratejik nokta kontrol binası", "Bölge kontrolü", 500, 30, 800, PlacementKind.Free, "", 25, 25, 14, 0, 0, units);
+            B(catalog, "airbase_parking_spot", "Uçak park yeri", "Havacılık", 300, 15, 300, PlacementKind.Socket, "parking", 32, 32, 1, 0, 0, units);
+            B(catalog, "airbase_revetment", "Korumalı park", "Havacılık", 500, 25, 500, PlacementKind.Socket, "revetment", 32, 32, 4, 0, 0, units);
             B(catalog, "forward_airfield", "Küçük havalimanı", "İleri üs", 2500, 90, 2000, PlacementKind.Free, "", 80, 400, 0.6f, 0, 0, units);
             B(catalog, "logistics_outpost", "Lojistik karakolu", "İleri üs", 600, 30, 600, PlacementKind.Free, "", 30, 30, 8, 0, 0, units);
             EditorUtility.SetDirty(catalog);
@@ -157,7 +159,7 @@ namespace AirRTS.EditorTools
                 d.placement = placement; d.socketKind = socket;
                 d.footprint = new Vector2(w, l); d.height = height;
                 d.airCapacity = air; d.groundCapacity = ground;
-                d.techLevel = id == "forward_airfield" ? 2 : 1;
+                d.techLevel = id == "airbase_revetment" ? 3 : id == "forward_airfield" || id == "airbase_parking_spot" ? 2 : 1;
                 d.produces.Clear();
                 foreach (var p in produces) d.produces.Add(units.Get(p));
                 EditorUtility.SetDirty(d);
@@ -270,16 +272,37 @@ namespace AirRTS.EditorTools
                 rules.dataVersion = 1;
                 EditorUtility.SetDirty(rules);
             }
-            if (!created && rules.baseSockets.Count > 0) return;
-            rules.baseSockets.Clear();
-            // Local frame: x right, y towards the map centre. The runway runs along y.
-            Socket(rules, "hq", new Vector2(-160, 160), new Vector2(40, 40), "command_center");
-            Socket(rules, "runway", new Vector2(32, 0), new Vector2(110, 720), "runway");
-            Socket(rules, "tower", new Vector2(130, 270), new Vector2(12, 12), "control_tower");
-            for (int i = 0; i < 4; i++)
-                Socket(rules, "hangar", new Vector2(150, -230 + i * 80), new Vector2(50, 60), i == 0 ? "hangar" : "");
-            Socket(rules, "helipad", new Vector2(-120, -130), new Vector2(30, 30), "helipad");
-            Socket(rules, "helipad", new Vector2(-120, -60), new Vector2(30, 30), "");
+            if (!created && rules.dataVersion >= 2 && rules.baseSockets.Count > 0) return;
+            if (rules.dataVersion < 2)
+            {
+                rules.upgrades = GameRules.DefaultUpgrades();
+                rules.airBonus = 4;
+                rules.groundBonus = 8;
+                rules.runwayOccupySeconds = 8;
+                rules.taxiSpeed = 12;
+            }
+            if (rules.baseSockets.Count == 0)
+            {
+                // Local frame: x right, y towards the map centre. The runway runs along y.
+                Socket(rules, "hq", new Vector2(-160, 160), new Vector2(40, 40), "command_center");
+                Socket(rules, "runway", new Vector2(32, 0), new Vector2(110, 720), "runway");
+                Socket(rules, "tower", new Vector2(130, 270), new Vector2(12, 12), "control_tower");
+                for (int i = 0; i < 4; i++)
+                    Socket(rules, "hangar", new Vector2(150, -230 + i * 80), new Vector2(50, 60), i == 0 ? "hangar" : "");
+                Socket(rules, "helipad", new Vector2(-120, -130), new Vector2(30, 30), "helipad");
+                Socket(rules, "helipad", new Vector2(-120, -60), new Vector2(30, 30), "");
+            }
+            Socket(rules, "parking", new Vector2(150, 100), new Vector2(32, 32), "");
+            Socket(rules, "revetment", new Vector2(150, 165), new Vector2(32, 32), "");
+            int hangars = 0;
+            foreach (var s in rules.baseSockets)
+            {
+                if (s.kind == "hangar") s.techLevel = Mathf.Clamp(++hangars - 1, 1, 3);
+                if (s.kind == "helipad" && string.IsNullOrEmpty(s.startingBuilding)) s.techLevel = 2;
+                if (s.kind == "parking") s.techLevel = 2;
+                if (s.kind == "revetment") s.techLevel = 3;
+            }
+            rules.dataVersion = 2;
             EditorUtility.SetDirty(rules);
         }
 
@@ -309,7 +332,9 @@ namespace AirRTS.EditorTools
                 setup(fresh);
                 // v2 added buildTime; v3 took the build times of design/balance/birim_dengesi.csv.
                 if (d.dataVersion < 3) d.buildTime = fresh.buildTime;
-                d.cargoCapacity = id == "ground_supply" ? 300 : id == "air_transport_helo" ? 200 : 0;
+                if (id == "air_fighter" || id == "air_attack_helo") d.techLevel = fresh.techLevel;
+                if (d.dataVersion < 4)
+                    d.cargoCapacity = id == "ground_supply" ? 300 : id == "air_transport_helo" ? 200 : 0;
                 d.dataVersion = DataVersion;
                 Object.DestroyImmediate(fresh);
                 EditorUtility.SetDirty(d);

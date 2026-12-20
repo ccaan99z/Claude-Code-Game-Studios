@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using AirRTS.Data;
 using AirRTS.Orders;
@@ -55,13 +55,22 @@ namespace AirRTS.Core
         public UnitState Get(UnitId id) => _byId.TryGetValue(id.Value, out var u) ? u : null;
 
         /// <summary>Creates a unit of <paramref name="def"/> for <paramref name="faction"/> at a ground position.</summary>
-        public UnitState Spawn(UnitDefinition def, int faction, Vector2 position, float heading = 0f)
+        public UnitState Spawn(UnitDefinition def, int faction, Vector2 position, float heading = 0f) =>
+            SpawnAt(def, faction, position, heading, null);
+
+        UnitState SpawnAt(UnitDefinition def, int faction, Vector2 position, float heading, AirRTS.Buildings.ParkingSpot spot)
         {
             if (def == null) throw new ArgumentNullException(nameof(def));
             if (faction < 0 || faction >= FactionCount) throw new ArgumentOutOfRangeException(nameof(faction));
             float ground = Terrain.GetHeight(position.x, position.y);
             float y = ground + (def.IsAir ? def.cruiseAltitude : 0f);
             var u = new UnitState(new UnitId(_nextId++), faction, def, new Vector3(position.x, y, position.y), heading);
+            if (spot != null)
+            {
+                u.Spot = spot;
+                Park(u);
+                u.PreviousPosition = u.Position;
+            }
             _units.Add(u);
             _byId[u.Id.Value] = u;
             Economy[faction].Used[(int)FactionEconomy.KindOf(def)] += def.capacityCost;
@@ -101,7 +110,7 @@ namespace AirRTS.Core
         public void Tick()
         {
             float dt = TickSeconds;
-            for (int i = 0; i < _units.Count; i++) UnitMovement.Step(_units[i], Terrain, dt);
+            for (int i = 0; i < _units.Count; i++) StepFlight(_units[i], dt);
             TickBuildings(dt);
             TickCombat(dt);
             TickSectors();
@@ -119,6 +128,7 @@ namespace AirRTS.Core
             if (cmd == null) return new CommandResult(0, 0, "no command");
             switch (cmd.Type)
             {
+                case CommandType.UpgradeTech: return UpgradeTech(cmd.IssuerFaction);
                 case CommandType.Reinforce: return Reinforce(cmd);
                 case CommandType.BuyAmmo:
                 case CommandType.SetRoute:
@@ -144,8 +154,17 @@ namespace AirRTS.Core
             int accepted = 0;
             switch (cmd.Type)
             {
+                case CommandType.TakeOff:
+                case CommandType.Land:
+                    foreach (var u in units)
+                    {
+                        string error = FlightCommand(u, cmd);
+                        if (error == "") accepted++;
+                        else { rejected++; reason = error; }
+                    }
+                    break;
                 case CommandType.Stop:
-                    foreach (var u in units) { StopUnit(u); accepted++; }
+                    foreach (var u in units) { CancelFlight(u); StopUnit(u); accepted++; }
                     break;
                 case CommandType.Move:
                     for (int i = 0; i < units.Count; i++)
@@ -185,6 +204,7 @@ namespace AirRTS.Core
                 u.Path.Clear();
                 u.Path.Add(new Vector3(target.x, Terrain.GetHeight(target.x, target.y), target.y));
             }
+            Depart(u);
             u.Order = UnitOrder.Move;
             return true;
         }

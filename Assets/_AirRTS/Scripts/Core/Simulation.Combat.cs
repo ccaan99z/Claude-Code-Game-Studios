@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using AirRTS.Buildings;
 using AirRTS.Data;
@@ -115,7 +115,7 @@ namespace AirRTS.Core
             {
                 var u = _units[i];
                 if (u.Cooldown > 0f) u.Cooldown -= dt;
-                if (!u.Def.IsArmed) continue;
+                if (!u.Def.IsArmed || u.Flight != FlightState.Airborne) continue;
                 UnitTick(u, dt);
             }
             for (int i = 0; i < _buildings.Count; i++)
@@ -325,6 +325,7 @@ namespace AirRTS.Core
             {
                 if (!u.Def.IsArmed) { rejected++; reason = "unarmed"; continue; }
                 if (!u.Def.CanTarget(cat)) { rejected++; reason = "cannot target that"; continue; }
+                Depart(u);
                 u.Order = UnitOrder.Attack;
                 u.Route = null;
                 u.AttackTarget = cmd.TargetEntity;

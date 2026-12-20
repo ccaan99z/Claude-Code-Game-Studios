@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using AirRTS.Buildings;
 using AirRTS.Core;
 using AirRTS.Orders;
@@ -291,6 +291,21 @@ namespace AirRTS.InputControl
 
         public static string Translate(string reason) => reason switch
         {
+            "tech level too low" => "teknoloji seviyesi yetersiz",
+            "slot locked" => "yuva kilitli",
+            "invalid faction" => "geçersiz taraf",
+            "hq not ready" => "merkez hazır değil",
+            "hq busy" => "merkezde üretim sürüyor",
+            "max tech" => "en yüksek teknoloji seviyesi",
+            "upgrading" => "teknoloji yükseltiliyor",
+            "missing prerequisites" => "gerekli yapılar tamamlanmadı",
+            "no building" => "yapı seçilmedi",
+            "builder required" => "inşaat aracı gerekli",
+            "not aircraft" => "hava aracı seç",
+            "not parked" => "parkta değil",
+            "not airborne" => "havada değil",
+            "airfield not ready" => "uygun pist hazır değil",
+            "no parking" => "boş park yeri yok",
             "no economy" => "ekonomi hazır değil",
             "stock full" => "stok alanı yetersiz",
             "no stock here" => "bu yapıda depo yok",

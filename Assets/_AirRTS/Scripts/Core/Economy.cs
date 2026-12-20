@@ -1,4 +1,4 @@
-using AirRTS.Data;
+﻿using AirRTS.Data;
 
 namespace AirRTS.Core
 {
@@ -12,6 +12,7 @@ namespace AirRTS.Core
     /// </summary>
     public sealed class FactionEconomy
     {
+        public int TechLevel { get; internal set; } = 1;
         public int Money;
         public readonly int[] Used = new int[2];
         public readonly int[] Reserved = new int[2];

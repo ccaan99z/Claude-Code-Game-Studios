@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using AirRTS.Buildings;
 using AirRTS.Core;
 using AirRTS.Data;
@@ -25,7 +25,7 @@ namespace AirRTS.InputControl
         [SerializeField] Material _ghostMaterial;
 
         GameObject _ghost;
-        Material _ok, _bad;
+        Material _ok, _bad, _locked;
         int _releaseFrame = -1;
 
         /// <summary>The structure being placed, or null.</summary>
@@ -51,6 +51,7 @@ namespace AirRTS.InputControl
             _ghost = GameObject.CreatePrimitive(PrimitiveType.Cube);
             Destroy(_ghost.GetComponent<Collider>());
             _ghost.name = "PlacementGhost";
+            _locked ??= UnitVisuals.Tint(_ghostMaterial, "Locked", Color.gray);
             _ok ??= UnitVisuals.Tint(_ghostMaterial, "GhostOk", new Color(0.3f, 1f, 0.4f));
             _bad ??= UnitVisuals.Tint(_ghostMaterial, "GhostBad", new Color(1f, 0.3f, 0.25f));
             _selection.MouseCaptured = true;
@@ -116,7 +117,7 @@ namespace AirRTS.InputControl
                 float ground = sim.Terrain.GetHeight(area.Centre.x, area.Centre.y);
                 _ghost.transform.SetPositionAndRotation(new Vector3(area.Centre.x, ground + h * 0.5f, area.Centre.y), Quaternion.Euler(0f, area.Yaw, 0f));
                 _ghost.transform.localScale = new Vector3(Active.footprint.x, h, Active.footprint.y);
-                _ghost.GetComponent<MeshRenderer>().sharedMaterial = Reason == "" ? _ok : _bad;
+                _ghost.GetComponent<MeshRenderer>().sharedMaterial = Reason == "" ? _ok : Reason == "slot locked" ? _locked : _bad;
             }
             return Reason;
         }

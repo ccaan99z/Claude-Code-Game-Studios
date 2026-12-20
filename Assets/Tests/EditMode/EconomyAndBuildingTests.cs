@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using AirRTS.Buildings;
 using AirRTS.Core;
 using AirRTS.Data;
@@ -356,7 +356,10 @@ namespace AirRTS.Tests
         {
             GameDataBuilder.Build();
             var buildings = GameDataBuilder.Buildings;
-            Assert.AreEqual(13, buildings.buildings.Count);
+            Assert.AreEqual(13, buildings.buildings.Count(b => !b.id.StartsWith("airbase_")));
+            Assert.AreEqual(15, buildings.buildings.Count);
+            Assert.AreEqual(2, buildings.Get("airbase_parking_spot").techLevel);
+            Assert.AreEqual(3, buildings.Get("airbase_revetment").techLevel);
             foreach (var b in buildings.buildings) Assert.AreEqual("", b.Validate(), b.id);
             var units = UnityEditor.AssetDatabase.LoadAssetAtPath<UnitCatalog>(GameDataBuilder.CatalogPath);
             foreach (var u in units.units)

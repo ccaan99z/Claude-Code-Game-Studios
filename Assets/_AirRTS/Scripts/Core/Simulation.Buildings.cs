@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using AirRTS.Buildings;
 using AirRTS.Data;
@@ -70,7 +70,7 @@ namespace AirRTS.Core
                 foreach (var sd in rules.baseSockets)
                 {
                     var area = new Footprint(frame.ToWorld(sd.local), sd.size, baseYaw + sd.yaw);
-                    var socket = new AirfieldSocket(_sockets.Count, f, sd.kind, area);
+                    var socket = new AirfieldSocket(_sockets.Count, f, sd.kind, area) { TechLevel = sd.techLevel };
                     _sockets.Add(socket);
                     var def = string.IsNullOrEmpty(sd.startingBuilding) ? null : catalog.Get(sd.startingBuilding);
                     if (def != null) PlaceBuilding(def, f, area, socket.Index, complete: true);
@@ -96,6 +96,7 @@ namespace AirRTS.Core
             if (b.Def.id == "command_center") b.Stock = Mathf.Min(b.StockCapacity, Rules?.startingStock ?? 600);
             b.Progress = 1f;
             RecalculateLimits(b.Faction);
+            RegisterFacility(b);
             BuildingCompleted?.Invoke(b);
         }
 
@@ -104,6 +105,7 @@ namespace AirRTS.Core
         {
             if (b == null || !b.Alive) return;
             b.Alive = false;
+            LoseFacility(b);
             foreach (var item in b.Queue) Economy[b.Faction].Refund(item.Unit);
             b.Queue.Clear();
             _buildings.Remove(b);
@@ -120,6 +122,11 @@ namespace AirRTS.Core
             foreach (var b in _buildings)
             {
                 if (b.Faction != faction || !b.Complete) continue;
+                if (b.Def.socketKind == "hq" && Rules != null && b == Headquarters(faction))
+                {
+                    e.Limit[(int)CapacityKind.Air] += Rules.airBonus * (e.TechLevel - 1);
+                    e.Limit[(int)CapacityKind.Ground] += Rules.groundBonus * (e.TechLevel - 1);
+                }
                 e.Limit[(int)CapacityKind.Air] += b.Def.airCapacity;
                 e.Limit[(int)CapacityKind.Ground] += b.Def.groundCapacity;
             }
@@ -144,11 +151,15 @@ namespace AirRTS.Core
                 var s = _sockets[socket];
                 if (s.Faction != faction) return "not your airfield";
                 if (s.Kind != def.socketKind) return "wrong airfield slot";
+                area = s.Area;
+                if (s.TechLevel > Economy[faction].TechLevel) return "slot locked";
+                if (def.techLevel > Economy[faction].TechLevel) return "tech level too low";
                 if (!s.IsFree) return "slot taken";
                 area = new Footprint(s.Area.Centre, def.footprint, s.Area.Yaw);
                 return "";
             }
 
+            if (def.techLevel > Economy[faction].TechLevel) return "tech level too low";
             float size = Terrain.MapSize;
             float reach = Mathf.Max(area.Half.x, area.Half.y) * 1.42f;
             if (position.x - reach < 0f || position.y - reach < 0f || position.x + reach > size || position.y + reach > size) return "outside the map";
@@ -202,6 +213,9 @@ namespace AirRTS.Core
             Vector2 pos = new Vector2(cmd.TargetPosition.x, cmd.TargetPosition.z);
             string why = CheckPlacement(f, def, pos, cmd.Yaw, cmd.Socket, out var area);
             if (why != "") return CommandResult.Refused(why);
+            if (def.id == "forward_airfield" && !_units.Exists(u => u.Faction == f && u.Def.canBuild &&
+                (cmd.Units.Contains(u.Id) || area.DistanceTo(u.Flat) <= Rules.builderWorkRange)))
+                return CommandResult.Refused("builder required");
             var e = Economy[f];
             if (e.Money < def.cost) return CommandResult.Refused("not enough money");
             e.Money -= def.cost;
@@ -215,8 +229,11 @@ namespace AirRTS.Core
                 if (u == null || u.Faction != f || !u.Def.canBuild) continue;
                 Vector2 dir = (u.Flat - area.Centre);
                 if (dir.sqrMagnitude < 1f) dir = Vector2.up;
-                float edge = Mathf.Max(area.Half.x, area.Half.y) + Rules.builderWorkRange * 0.4f;
-                MoveUnit(u, area.Centre + dir.normalized * edge);
+                dir.Normalize();
+                float across = area.Half.x / Mathf.Max(0.0001f, Mathf.Abs(Vector2.Dot(dir, area.Right)));
+                float along = area.Half.y / Mathf.Max(0.0001f, Mathf.Abs(Vector2.Dot(dir, area.Forward)));
+                float edge = Mathf.Min(across, along) + Rules.builderWorkRange * 0.4f;
+                MoveUnit(u, area.Centre + dir * edge);
             }
             return CommandResult.Done(site.Id);
         }
@@ -227,7 +244,9 @@ namespace AirRTS.Core
             if (b == null) return CommandResult.Refused("building not found");
             if (b.Faction != cmd.IssuerFaction) return CommandResult.Refused("not your building");
             if (!b.Complete) return CommandResult.Refused("under construction");
-            if (!b.Def.CanProduce(cmd.Unit)) return CommandResult.Refused("cannot produce that");
+            if (b.UpgradeRemaining > 0) return CommandResult.Refused("upgrading");
+            if (b.Def.id == "forward_airfield" || !b.Def.CanProduce(cmd.Unit)) return CommandResult.Refused("cannot produce that");
+            if (cmd.Unit.techLevel > Economy[b.Faction].TechLevel) return CommandResult.Refused("tech level too low");
             if (b.Queue.Count >= (Rules != null ? Rules.maxQueue : 5)) return CommandResult.Refused("queue full");
             string why = Economy[b.Faction].TryReserve(cmd.Unit);
             if (why != "") return CommandResult.Refused(why);
@@ -269,15 +288,32 @@ namespace AirRTS.Core
                     if (b.Progress >= 1f) Finish(b);
                     continue;
                 }
+                if (b.UpgradeRemaining > 0)
+                {
+                    b.UpgradeRemaining = Mathf.Max(0, b.UpgradeRemaining - dt);
+                    if (b.UpgradeRemaining <= 0.001f)
+                    {
+                        b.UpgradeRemaining = 0;
+                        Economy[b.Faction].TechLevel++;
+                        RecalculateLimits(b.Faction);
+                    }
+                    continue;
+                }
                 if (b.Queue.Count == 0) continue;
                 var item = b.Queue[0];
                 item.Remaining -= dt;
                 if (item.Remaining > 0f) continue;
+                ParkingSpot spot = null;
+                if (item.Unit.movementKind == MovementKind.FixedWing)
+                {
+                    spot = FreeSpot(MainRunway(b.Faction));
+                    if (spot == null) { item.Remaining = 0; item.Reason = "no parking"; continue; }
+                }
                 b.Queue.RemoveAt(0);
                 Economy[b.Faction].Commit(item.Unit);
                 Vector2 exit = b.Exit(CountNear(b.Exit(), 20f));
                 float heading = b.Area.Yaw - 90f;
-                var u = Spawn(item.Unit, b.Faction, exit, heading);
+                var u = SpawnAt(item.Unit, b.Faction, spot?.Position ?? exit, heading, spot);
                 UnitProduced?.Invoke(b, u);
             }
         }
@@ -295,7 +331,7 @@ namespace AirRTS.Core
         /// </summary>
         public bool HasCrew(BuildingState b)
         {
-            if (b.Socket >= 0 || InBase(b.Faction, b.Area.Centre)) return true;
+            if (b.Def.id != "forward_airfield" && (b.Socket >= 0 || InBase(b.Faction, b.Area.Centre))) return true;
             foreach (var u in _units)
                 if (u.Faction == b.Faction && u.Def.canBuild && b.Area.DistanceTo(u.Flat) <= Rules.builderWorkRange) return true;
             return false;

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using AirRTS.Data;
 using UnityEngine;
@@ -22,6 +22,8 @@ namespace AirRTS.Units
     }
 
     /// <summary>What a unit is currently doing.</summary>
+    public enum FlightState { Airborne, Parked, TaxiOut, Holding, Takeoff, Approach, Landing, TaxiIn }
+
     public enum UnitOrder { Idle = 0, Move = 1, Attack = 2 }
 
     /// <summary>
@@ -34,6 +36,12 @@ namespace AirRTS.Units
         public readonly int Faction;
         public readonly UnitDefinition Def;
 
+        public FlightState Flight { get; internal set; }
+        internal AirRTS.Buildings.ParkingSpot Spot;
+        internal AirRTS.Buildings.TaxiEdge Edge;
+        internal long Ticket;
+        internal int Leg;
+        internal float Roll;
         public float Hp;
         public int Ammo;
         public int Cargo;

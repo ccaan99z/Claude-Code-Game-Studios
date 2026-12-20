@@ -1,4 +1,4 @@
-using AirRTS.Data;
+﻿using AirRTS.Data;
 using UnityEngine;
 
 namespace AirRTS.Units
@@ -87,7 +87,7 @@ namespace AirRTS.Units
             var s = State;
             Vector3 pos = Vector3.Lerp(s.PreviousPosition, s.Position, alpha);
             float bank = 0f;
-            if (s.Def.movementKind == MovementKind.FixedWing) bank = s.Path.Count == 0 ? 25f : 10f;
+            if (s.Def.movementKind == MovementKind.FixedWing && s.Flight == FlightState.Airborne) bank = s.Path.Count == 0 ? 25f : 10f;
             transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, s.Heading, 0f));
             Model.transform.localRotation = Quaternion.Euler(0f, 0f, bank);
             if (_rotor != null) _rotor.Rotate(0f, 1440f * Time.deltaTime, 0f, Space.Self);

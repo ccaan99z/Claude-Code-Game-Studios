@@ -1,4 +1,4 @@
-#if UNITY_EDITOR
+﻿#if UNITY_EDITOR
 using System.Collections;
 using System.IO;
 using System.Linq;
@@ -234,6 +234,51 @@ namespace AirRTS.Tests
             rts.Step(new AirRTS.CameraSystem.CameraInput { ToggleStrategic = true }, 1f / 30f);
             for (int i = 0; i < 90; i++) { rts.Step(default, 1f / 30f); yield return null; }
             Shot(cam, "p05_sectors_strategic.png");
+        }
+
+        [UnityTest, Explicit]
+        public IEnumerator CaptureP06()
+        {
+            Directory.CreateDirectory(Dir);
+            yield return AirfieldPlayTests.UpgradeSandbox();
+            var session = Object.FindAnyObjectByType<GameSession>();
+            var sim = session.Sim;
+            var rts = session.Bootstrap.CameraController;
+            var cam = rts.GetComponent<Camera>();
+            rts.JumpTo(sim.Headquarters(0).Area.Centre);
+            rts.SetHeightImmediate(390);
+            var hud = Object.FindAnyObjectByType<AirRTS.UI.GameHud>();
+            var canvas = hud.transform.Find("HUD Canvas").GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = cam;
+            canvas.planeDistance = cam.nearClipPlane + 1;
+            try
+            {
+                for (int i = 0; i < 5; i++) yield return null;
+                Shot(cam, "p06_tech_upgrade.png");
+            }
+            finally
+            {
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.worldCamera = null;
+            }
+            var hangar = sim.BuildingsOf(0).First(b => b.Def.id == "hangar");
+            for (int i = 0; i < 2; i++)
+                Assert.IsTrue(sim.Execute(GameCommand.Produce(0, hangar.Id, session.Catalog.Get("air_fighter"))).Ok);
+            for (int i = 0; i < 2600 && hangar.Queue.Count > 0; i++) sim.Tick();
+            var jets = sim.UnitsOf(0).Where(u => u.Flight == AirRTS.Units.FlightState.Parked).ToArray();
+            Assert.AreEqual(2, jets.Length);
+            var ids = jets.Select(u => u.Id).ToArray();
+            Object.FindAnyObjectByType<SelectionController>().SetSelection(ids);
+            Assert.IsTrue(sim.Execute(GameCommand.TakeOff(0, ids)).Ok);
+            for (int i = 0; i < 1000 && jets[0].Flight != AirRTS.Units.FlightState.Takeoff; i++) sim.Tick();
+            for (int i = 0; i < 100; i++) sim.Tick();
+            Assert.AreEqual(AirRTS.Units.FlightState.Takeoff, jets[0].Flight);
+            Assert.AreEqual(AirRTS.Units.FlightState.TaxiOut, jets[1].Flight);
+            rts.JumpTo((jets[0].Flat + jets[1].Flat) / 2);
+            rts.SetHeightImmediate(230);
+            for (int i = 0; i < 8; i++) yield return null;
+            Shot(cam, "p06_airfield_traffic.png");
         }
 
         internal static void Shot(Camera cam, string file)

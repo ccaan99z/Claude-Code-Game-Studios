@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using AirRTS.Data;
 using AirRTS.Units;
 using UnityEngine;
@@ -14,7 +14,7 @@ namespace AirRTS.Orders
         /// <summary>Queue a unit at a production structure (TargetEntity).</summary>
         Produce = 4,
         /// <summary>Cancel the queue item QueueIndex of TargetEntity, or the site itself when it is unfinished and QueueIndex is -1.</summary>
-        Cancel = 5, BuyAmmo, SetRoute, PauseRoute, ClearRoute, Reinforce,
+        Cancel = 5, BuyAmmo, SetRoute, PauseRoute, ClearRoute, Reinforce, UpgradeTech, TakeOff, Land,
     }
 
     /// <summary>
@@ -39,6 +39,24 @@ namespace AirRTS.Orders
         public UnitId Destination;
         public int Amount;
         public UnitGroup Group;
+
+        public static GameCommand UpgradeTech(int faction) =>
+            new GameCommand { Type = CommandType.UpgradeTech, IssuerFaction = faction };
+
+        public static GameCommand TakeOff(int faction, IEnumerable<UnitId> units)
+        {
+            var c = Stop(faction, units);
+            c.Type = CommandType.TakeOff;
+            return c;
+        }
+
+        public static GameCommand Land(int faction, IEnumerable<UnitId> units, UnitId field)
+        {
+            var c = Stop(faction, units);
+            c.Type = CommandType.Land;
+            c.TargetEntity = field;
+            return c;
+        }
 
         public static GameCommand BuyAmmo(int faction, UnitId building, int amount) =>
             new GameCommand { Type = CommandType.BuyAmmo, IssuerFaction = faction, TargetEntity = building, Amount = amount };

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using AirRTS.Data;
 using AirRTS.Units;
 using UnityEngine;
@@ -73,6 +73,7 @@ namespace AirRTS.Buildings
             Index = index; Faction = faction; Kind = kind; Area = area;
         }
 
+        public int TechLevel = 1;
         public bool IsFree => !Occupant.IsValid;
     }
 
@@ -80,6 +81,7 @@ namespace AirRTS.Buildings
     public sealed class ProductionItem
     {
         public readonly UnitDefinition Unit;
+        public string Reason = "";
         public float Remaining;
         public ProductionItem(UnitDefinition unit) { Unit = unit; Remaining = unit.buildTime; }
         /// <summary>0..1 progress.</summary>
@@ -92,6 +94,7 @@ namespace AirRTS.Buildings
     /// </summary>
     public sealed class BuildingState
     {
+        public float UpgradeRemaining;
         public int Stock;
         public int StockCapacity => Def.stockCapacity;
         public readonly UnitId Id;

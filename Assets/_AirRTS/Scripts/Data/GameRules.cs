@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -12,10 +12,26 @@ namespace AirRTS.Data
     [CreateAssetMenu(menuName = "AirRTS/Game Rules", fileName = "GameRules")]
     public sealed class GameRules : ScriptableObject
     {
-        /// <summary>One planned airfield slot, in the base's local frame (x right, y towards the map centre).</summary>
+        /// <summary>Repeat a building id to require more than one completed structure.</summary>
+        [Serializable]
+        public sealed class Upgrade
+        {
+            [Min(0)] public int cost;
+            [Min(1)] public float seconds;
+            public string[] requires;
+        }
+        public Upgrade[] upgrades = DefaultUpgrades();
+        public static Upgrade[] DefaultUpgrades() => new[] {
+            new Upgrade { cost = 3000, seconds = 60, requires = new[] { "control_tower", "ground_factory" } },
+            new Upgrade { cost = 6000, seconds = 90, requires = new[] { "radar_station", "logistics_center", "hangar", "hangar" } }
+        };
+        public int airBonus = 4, groundBonus = 8;
+        [Min(1)] public float taxiSpeed = 12, runwayOccupySeconds = 8;
+
         [Serializable]
         public sealed class SocketDef
         {
+            [Range(1,3)] public int techLevel = 1;
             public string kind = "hangar";
             public Vector2 local;
             [Tooltip("Extra yaw on top of the base's facing, degrees.")]

@@ -1,4 +1,4 @@
-using AirRTS.Data;
+﻿using AirRTS.Data;
 using AirRTS.World;
 using UnityEngine;
 
@@ -131,7 +131,7 @@ namespace AirRTS.Units
             Vector3 next = u.Position + u.Forward * (u.Speed * dt);
             float wantedAlt = terrain.GetHeight(next.x, next.z) + d.cruiseAltitude;
             next.y = Mathf.MoveTowards(u.Position.y, wantedAlt, 40f * dt);
-            next.y = Mathf.Max(next.y, terrain.GetHeight(next.x, next.z) + d.cruiseAltitude * 0.5f);
+            next.y = Mathf.Max(next.y, terrain.GetHeight(next.x, next.z));
             // Stay over the map: bend back towards the centre near the edge.
             float size = terrain.MapSize;
             if (next.x < 0f || next.z < 0f || next.x > size || next.z > size)

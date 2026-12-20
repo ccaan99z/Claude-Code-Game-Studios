@@ -1,4 +1,4 @@
-#if UNITY_EDITOR
+﻿#if UNITY_EDITOR
 using System.Collections;
 using System.Linq;
 using AirRTS.Core;
@@ -130,7 +130,8 @@ namespace AirRTS.Tests
             var made = sim.UnitsOf(0).Last();
             Assert.AreEqual("air_recon", made.Def.id);
             Assert.IsNotNull(_session.ViewOf(made.Id));
-            Assert.GreaterOrEqual(made.Speed, made.Def.minSpeed, "a new aircraft flies at once");
+            Assert.AreEqual(AirRTS.Units.FlightState.Parked, made.Flight);
+            Assert.AreEqual(0f, made.Speed);
         }
 
         [UnityTest]
