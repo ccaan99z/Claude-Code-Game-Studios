@@ -13,7 +13,18 @@ namespace AirRTS.Units
         public GameObject Model { get; private set; }
         public GameObject Symbol { get; private set; }
         LineRenderer _ring;
-        Transform _rotor;
+        Transform _rotor, _tailRotor;
+
+        static Transform FindDeep(Transform t, string name)
+        {
+            if (t.name == name) return t;
+            foreach (Transform c in t)
+            {
+                var f = FindDeep(c, name);
+                if (f != null) return f;
+            }
+            return null;
+        }
         bool _selected, _strategic, _hidden;
 
         /// <summary>Builds the view's parts.</summary>
@@ -22,8 +33,8 @@ namespace AirRTS.Units
             State = state;
             name = $"{state.Def.id}_{(state.Faction == 0 ? "A" : "B")}{state.Id.Value}";
             Model = UnitVisuals.CreateModel(state.Def, state.Faction, transform, baseMaterial);
-            var rotor = Model.transform.Find("Rotor");
-            if (rotor != null) _rotor = rotor;
+            _rotor = FindDeep(Model.transform, "Rotor") ?? FindDeep(Model.transform, "MainRotor");
+            _tailRotor = FindDeep(Model.transform, "TailRotor");
 
             Symbol = GameObject.CreatePrimitive(state.Def.IsAir ? PrimitiveType.Quad : PrimitiveType.Quad);
             Destroy(Symbol.GetComponent<Collider>());
@@ -80,6 +91,7 @@ namespace AirRTS.Units
             transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, s.Heading, 0f));
             Model.transform.localRotation = Quaternion.Euler(0f, 0f, bank);
             if (_rotor != null) _rotor.Rotate(0f, 1440f * Time.deltaTime, 0f, Space.Self);
+            if (_tailRotor != null) _tailRotor.Rotate(2400f * Time.deltaTime, 0f, 0f, Space.Self);
 
             // Symbol lies flat above the ground, facing up, in the strategic layer.
             Symbol.transform.rotation = Quaternion.Euler(90f, 45f, 0f);

@@ -22,3 +22,11 @@ Zırh 0 ek hasar azaltımı olmadığı anlamına gelir. Dayanıklılık farkın
 | Uçaksavar | Avcı | 7 | 6 sn |
 
 Her eşleşmede hedefin silahı saldırana karşı kullanılamaz. Avcı dönüş sırasında teması kaybedebilir. Uçaksavarın 1400 m menzili helikopterin 700 m menzilini de aşar. Önce tankla hava savunmasını temizlemek helikoptere alan açar. Uçaksavar son 200 m, tank son 100 m için dost görüşüne ihtiyaç duyar.
+
+## Değerlendirme ve oyuna aktarım (2026-12-20)
+
+- Üretim süreleri tablodaki gibi oyuna alındı (`GameDataBuilder` veri sürümü 3). Avcı 60 sn, tank 36 sn, ikmal kamyonu 12 sn. Gerekçe makul: ucuz lojistik hızlı yenilenir, avcı kaybı uzun hissedilir.
+- Maliyet, can, hız, görüş, menzil, hasar, atış aralığı ve mühimmat koddaki değerlerle zaten aynı; değişiklik yok.
+- Zırh: GDD'de zırh mekaniği yok. Dayanıklılık farkını can taşıyor; zırh sütunu 0 kalıyor, ayrı bir alan eklenmedi.
+- Radar: GDD §8 ve plan P0.4'e göre radar istasyonlara ve anonim işarete ait. Birimlerde radar menzili yok; değer radar istasyonu tanımına P0.4'te girecek.
+- Karşı birim tablosu P0.4 savaş testlerinde doğrulanacak (özellikle uçaksavarın 1400 m menzilinin helikopteri tamamen dışlayıp dışlamadığı).

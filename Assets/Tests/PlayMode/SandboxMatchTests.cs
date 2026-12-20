@@ -107,6 +107,28 @@ namespace AirRTS.Tests
         }
 
         [UnityTest]
+        public IEnumerator GroundUnitsAndHelicopters_UseTheCodexModelsInTeamColour()
+        {
+            yield return Load();
+            var session = Object.FindAnyObjectByType<GameSession>();
+            foreach (var id in new[] { "ground_tank", "ground_builder", "air_attack_helo", "air_transport_helo" })
+                for (int f = 0; f < 2; f++)
+                {
+                    var v = session.Views.First(x => x.State.Def.id == id && x.State.Faction == f);
+                    Assert.IsNotNull(v.Model.transform.Find("Body"), id + " is not the Codex model");
+                    bool team = v.Model.GetComponentsInChildren<Renderer>().SelectMany(r => r.sharedMaterials)
+                        .Any(m => m != null && m.name == "TeamColor " + f);
+                    Assert.IsTrue(team, $"{id} faction {f} not in team colour");
+                }
+            var helo = session.Views.First(x => x.State.Def.id == "air_attack_helo");
+            var rotor = helo.Model.GetComponentsInChildren<Transform>().First(t => t.name == "MainRotor");
+            var before = rotor.localRotation;
+            yield return null;
+            yield return null;
+            Assert.AreNotEqual(before, rotor.localRotation, "main rotor spins");
+        }
+
+        [UnityTest]
         public IEnumerator StrategicView_ShowsSymbolsInsteadOfModels()
         {
             yield return Load();

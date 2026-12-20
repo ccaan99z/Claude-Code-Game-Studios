@@ -121,6 +121,29 @@ namespace AirRTS.Tests
             Shot(cam, "p03_strategic.png");
         }
 
+        [UnityTest]
+        public IEnumerator CaptureCodexUnits()
+        {
+            Directory.CreateDirectory(Dir);
+            var op = EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/_AirRTS/Scenes/Sandbox_8km.unity", new LoadSceneParameters(LoadSceneMode.Single));
+            while (!op.isDone) yield return null;
+            yield return null;
+            var session = Object.FindAnyObjectByType<GameSession>();
+            var rts = session.Bootstrap.CameraController;
+            var cam = rts.GetComponent<Camera>();
+            rts.ReadDeviceInput = false;
+            rts.enabled = false;
+            for (int i = 0; i < 5; i++) yield return null;
+            var tank = session.Views.First(v => v.State.Def.id == "ground_tank" && v.State.Faction == 0).transform;
+            var q = Quaternion.Euler(28f, tank.eulerAngles.y + 150f, 0f);
+            cam.transform.SetPositionAndRotation(tank.position + Vector3.up * 3f - q * Vector3.forward * 70f, q);
+            Shot(cam, "p03_codex_ground.png");
+            var helo = session.Views.First(v => v.State.Def.id == "air_attack_helo" && v.State.Faction == 0).transform;
+            q = Quaternion.Euler(15f, helo.eulerAngles.y + 140f, 0f);
+            cam.transform.SetPositionAndRotation(helo.position - q * Vector3.forward * 45f, q);
+            Shot(cam, "p03_codex_helo.png");
+        }
+
         internal static void Shot(Camera cam, string file)
         {
             var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };

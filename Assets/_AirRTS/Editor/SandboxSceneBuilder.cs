@@ -4,6 +4,7 @@ using AirRTS.CameraSystem;
 using AirRTS.Core;
 using AirRTS.InputControl;
 using AirRTS.UI;
+using AirRTS.Units;
 using AirRTS.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -26,6 +27,7 @@ namespace AirRTS.EditorTools
         public const string CameraSettingsPath = Root + "/Data/Rules/CameraSettings_Default.asset";
         public const string GeneratedDir = Root + "/Art/Terrain/Generated";
         public const string PlaceholderDir = Root + "/Art/Placeholder";
+        public const string CodexUnitDir = "Assets/Art/Codex/Units";
         public const string ScenePath = Root + "/Scenes/Sandbox_8km.unity";
 
         /// <summary>
@@ -101,6 +103,14 @@ namespace AirRTS.EditorTools
             Material unitMat = CreateMaterial("Universal Render Pipeline/Lit", Color.white, $"{PlaceholderDir}/UnitLit.mat");
             Material symbolMat = CreateMaterial("Universal Render Pipeline/Unlit", Color.white, $"{PlaceholderDir}/SymbolUnlit.mat");
             var gameGo = new GameObject("GameSession");
+            // Codex ground/helicopter models (Assets/Art/Codex/Units/<unit id>.prefab) where present.
+            var models = new List<PrefabUnitVisualProvider.Entry>();
+            foreach (var u in catalog.units)
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{CodexUnitDir}/{u.id}.prefab");
+                if (prefab != null) models.Add(new PrefabUnitVisualProvider.Entry { unitId = u.id, prefab = prefab });
+            }
+            if (models.Count > 0) gameGo.AddComponent<PrefabUnitVisualProvider>().Configure(models);
             var session = gameGo.AddComponent<GameSession>();
             session.Configure(bootstrap, catalog, GameDataBuilder.Scenario, unitMat, symbolMat);
             session.ConfigureEconomy(GameDataBuilder.Rules, GameDataBuilder.Buildings);

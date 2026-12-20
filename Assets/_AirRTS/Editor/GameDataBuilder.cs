@@ -18,8 +18,8 @@ namespace AirRTS.EditorTools
         public const string BuildingDir = SandboxSceneBuilder.Root + "/Data/BuildingDefinitions";
         public const string BuildingCatalogPath = BuildingDir + "/BuildingCatalog.asset";
         public const string RulesPath = SandboxSceneBuilder.Root + "/Data/Rules/GameRules.asset";
-        /// <summary>Version 2 (P0.3) added UnitDefinition.buildTime.</summary>
-        const int DataVersion = 2;
+        /// <summary>Version 2 (P0.3) added UnitDefinition.buildTime; version 3 adopted the balance table's build times.</summary>
+        const int DataVersion = 3;
 
         [MenuItem("AirRTS/Data/Create Missing Game Data")]
         public static UnitCatalog Build()
@@ -32,31 +32,31 @@ namespace AirRTS.EditorTools
             {
                 Air(d, MovementKind.FixedWing, hp: 120, ammo: 6, max: 160, min: 70, accel: 30, turn: 28, alt: 450);
                 Weapon(d, sight: 1500, range: 900, damage: 45, cooldown: 4, TargetMask.Air);
-                Cost(d, 900, 2, 1, 40); d.radius = 8;
+                Cost(d, 900, 2, 1, 60); d.radius = 8;
             });
             Add(catalog, "air_attack_helo", "Saldırı helikopteri", "AH-1W", d =>
             {
                 Air(d, MovementKind.Helicopter, hp: 160, ammo: 16, max: 60, min: 0, accel: 14, turn: 70, alt: 60);
                 Weapon(d, sight: 1100, range: 700, damage: 30, cooldown: 3, TargetMask.Ground | TargetMask.Building);
-                Cost(d, 650, 2, 1, 30); d.radius = 7;
+                Cost(d, 650, 2, 1, 45); d.radius = 7;
             });
             Add(catalog, "air_transport_helo", "Nakliye helikopteri", "Nakliye helikopteri", d =>
             {
                 Air(d, MovementKind.Helicopter, hp: 140, ammo: 0, max: 55, min: 0, accel: 12, turn: 55, alt: 80);
                 d.sightRange = 800; d.carriesSupply = true;
-                Cost(d, 400, 2, 1, 25); d.radius = 9;
+                Cost(d, 400, 2, 1, 30); d.radius = 9;
             });
             Add(catalog, "air_recon", "Keşif uçağı", "Astra Kuzgun", d =>
             {
                 Air(d, MovementKind.FixedWing, hp: 80, ammo: 0, max: 140, min: 60, accel: 25, turn: 24, alt: 600);
                 d.sightRange = 2600;
-                Cost(d, 500, 1, 1, 30); d.radius = 8;
+                Cost(d, 500, 1, 1, 35); d.radius = 8;
             });
             Add(catalog, "ground_command", "Komuta aracı", "M577", d =>
             {
                 Ground(d, hp: 120, ammo: 0, speed: 18, accel: 5, turn: 70);
                 d.sightRange = 900; d.canCapture = true;
-                Cost(d, 300, 1, 1, 20); d.radius = 5;
+                Cost(d, 300, 1, 1, 25); d.radius = 5;
             });
             Add(catalog, "ground_supply", "İkmal kamyonu", "M35", d =>
             {
@@ -68,25 +68,25 @@ namespace AirRTS.EditorTools
             {
                 Ground(d, hp: 120, ammo: 0, speed: 14, accel: 4, turn: 60);
                 d.sightRange = 600; d.canBuild = true;
-                Cost(d, 250, 1, 1, 15); d.radius = 5;
+                Cost(d, 250, 1, 1, 20); d.radius = 5;
             });
             Add(catalog, "ground_apc", "Zırhlı personel taşıyıcı", "M113A2T", d =>
             {
                 Ground(d, hp: 140, ammo: 40, speed: 20, accel: 6, turn: 75);
                 Weapon(d, sight: 800, range: 500, damage: 8, cooldown: 1, TargetMask.Ground);
-                Cost(d, 250, 1, 1, 15); d.radius = 4.5f;
+                Cost(d, 250, 1, 1, 18); d.radius = 4.5f;
             });
             Add(catalog, "ground_tank", "Tank", "M60A3", d =>
             {
                 Ground(d, hp: 300, ammo: 30, speed: 16, accel: 4, turn: 45);
                 Weapon(d, sight: 900, range: 1000, damage: 40, cooldown: 4, TargetMask.Ground | TargetMask.Building);
-                Cost(d, 500, 2, 1, 25); d.radius = 5;
+                Cost(d, 500, 2, 1, 36); d.radius = 5;
             });
             Add(catalog, "ground_aa", "Uçaksavar", "M42A1 Duster", d =>
             {
                 Ground(d, hp: 150, ammo: 60, speed: 16, accel: 5, turn: 60);
                 Weapon(d, sight: 1200, range: 1400, damage: 18, cooldown: 1, TargetMask.Air);
-                Cost(d, 350, 1, 1, 18); d.radius = 4.5f;
+                Cost(d, 350, 1, 1, 25); d.radius = 4.5f;
             });
             EditorUtility.SetDirty(catalog);
 
@@ -200,7 +200,8 @@ namespace AirRTS.EditorTools
                 // Fill only the fields added since the asset was made; tuned values stay.
                 var fresh = ScriptableObject.CreateInstance<UnitDefinition>();
                 setup(fresh);
-                if (d.dataVersion < 2) d.buildTime = fresh.buildTime;
+                // v2 added buildTime; v3 took the build times of design/balance/birim_dengesi.csv.
+                if (d.dataVersion < 3) d.buildTime = fresh.buildTime;
                 d.dataVersion = DataVersion;
                 Object.DestroyImmediate(fresh);
                 EditorUtility.SetDirty(d);

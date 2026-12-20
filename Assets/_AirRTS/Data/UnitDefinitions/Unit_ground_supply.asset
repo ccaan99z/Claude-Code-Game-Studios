@@ -23,7 +23,7 @@ MonoBehaviour:
   capacityCost: 1
   techLevel: 1
   buildTime: 12
-  dataVersion: 2
+  dataVersion: 3
   maxSpeed: 20
   minSpeed: 0
   acceleration: 6
