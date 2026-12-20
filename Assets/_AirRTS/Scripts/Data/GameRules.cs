@@ -42,6 +42,14 @@ namespace AirRTS.Data
         [Tooltip("Free space kept between structures, m.")]
         [Min(0)] public float buildingGap = 6f;
 
+        [Header("Sight and radar (P0.4)")]
+        [Tooltip("Seconds between visibility updates (technical plan §4.3: not every frame).")]
+        [Min(0.05f)] public float visibilityInterval = 0.25f;
+        [Tooltip("Seconds between two sweeps of one radar.")]
+        [Min(0.5f)] public float radarSweepInterval = 4f;
+        [Tooltip("Seconds an anonymous radar ping stays on the map.")]
+        [Min(0.5f)] public float radarPingDuration = 6f;
+
         [Header("Main base layout")]
         public List<SocketDef> baseSockets = new List<SocketDef>();
     }

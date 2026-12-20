@@ -122,6 +122,63 @@ namespace AirRTS.Tests
         }
 
         [UnityTest]
+        public IEnumerator CaptureP04()
+        {
+            Directory.CreateDirectory(Dir);
+            var op = EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/_AirRTS/Scenes/Sandbox_8km.unity", new LoadSceneParameters(LoadSceneMode.Single));
+            while (!op.isDone) yield return null;
+            yield return null;
+            var session = Object.FindAnyObjectByType<GameSession>();
+            var sel = Object.FindAnyObjectByType<SelectionController>();
+            var rts = session.Bootstrap.CameraController;
+            var cam = rts.GetComponent<Camera>();
+            sel.ReadDeviceInput = false;
+            rts.ReadDeviceInput = false;
+            session.TimeScale = 0f;
+            var sim = session.Sim;
+
+            // A skirmish in front of our tanks: two enemy APCs and an attack helicopter.
+            var tanks = sim.Units.Where(u => u.Faction == 0 && u.Def.id == "ground_tank").ToList();
+            var aa = sim.Units.First(u => u.Faction == 0 && u.Def.id == "ground_aa");
+            Vector2 centre = tanks[0].Flat;
+            Vector2 fwd = (new Vector2(4000f, 4000f) - centre).normalized;
+            var apc = session.Catalog.Get("ground_apc");
+            var e1 = sim.Spawn(apc, 1, centre + fwd * 520f + new Vector2(-fwd.y, fwd.x) * 40f);
+            var e2 = sim.Spawn(apc, 1, centre + fwd * 560f - new Vector2(-fwd.y, fwd.x) * 60f);
+            var helo = sim.Spawn(session.Catalog.Get("air_attack_helo"), 1, aa.Flat + fwd * 700f);
+            foreach (var e in new[] { e1, e2, helo }) sim.StopUnit(e);
+            sim.RefreshVisibility();
+            sim.Execute(GameCommand.Attack(0, tanks.Select(t => t.Id).ToList(), e1.Id));
+            for (int i = 0; i < (int)(4.1f / sim.TickSeconds); i++) sim.Tick();
+            sel.SetSelection(tanks.Select(t => t.Id));
+
+            rts.JumpTo(centre + fwd * 330f);
+            rts.SetHeightImmediate(170f);
+            for (int i = 0; i < 4; i++) yield return null;
+            Shot(cam, "p04_combat.png");
+
+            // Enemy aircraft near our base: only anonymous radar rings on the strategic map.
+            var hq = sim.Headquarters(0);
+            var radar = session.BuildingCatalog.Get("radar_station");
+            sim.PlaceBuilding(radar, 0, new AirRTS.Buildings.Footprint(hq.Area.Centre - fwd * 250f, radar.footprint, 0f));
+            var jet = session.Catalog.Get("air_fighter");
+            Vector2 side = new Vector2(-fwd.y, fwd.x);
+            Vector2 test = hq.Area.Centre + side * 2600f;
+            if (test.x < 400f || test.y < 400f || test.x > 7600f || test.y > 7600f) side = -side;
+            // Keep the recon aircraft home so the contacts stay radar-only.
+            foreach (var r in sim.Units.Where(u => u.Faction == 0 && u.Def.id == "air_recon").ToList()) sim.Remove(r);
+            for (int k = 0; k < 3; k++)
+            {
+                var j = sim.Spawn(jet, 1, hq.Area.Centre + side * (2300f + k * 250f) + fwd * (k * 200f));
+                sim.StopUnit(j);
+            }
+            for (int i = 0; i < (int)(4.1f / sim.TickSeconds); i++) sim.Tick();
+            rts.Step(new AirRTS.CameraSystem.CameraInput { ToggleStrategic = true }, 1f / 30f);
+            for (int i = 0; i < 90; i++) { rts.Step(default, 1f / 30f); yield return null; }
+            Shot(cam, "p04_radar_strategic.png");
+        }
+
+        [UnityTest]
         public IEnumerator CaptureCodexUnits()
         {
             Directory.CreateDirectory(Dir);

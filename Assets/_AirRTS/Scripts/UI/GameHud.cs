@@ -102,7 +102,8 @@ namespace AirRTS.UI
             _help.text =
                 "Sol tık / sürükle: seç (Shift ekler)   Sağ tık: hareket\n" +
                 "H: dur   Ctrl+1..9: grup kur   1..9: grubu seç\n" +
-                "F9: tarafı değiştir (A/B)   +/-: oyun hızı\n" +
+                "F9: tarafı değiştir (A/B)   F10: savaş sisi aç/kapa   +/-: oyun hızı\n" +
+                "Sağ tık düşmana: saldır (yalnız görünen hedef; turuncu halka = radar işareti)\n" +
                 "WASD/oklar: kaydır   Q/E, orta tuş: döndür   Tekerlek, R/F: yakınlaş\n" +
                 "Tab/M: stratejik harita   F1–F6: Astra efektleri\n" +
                 "Yapı/inşaat aracı seç: soldaki düğmelerle üret / inşa et. Yerleştirme: sol tık, Shift tekrar, X döndür, sağ tık/Esc iptal";
@@ -166,12 +167,15 @@ namespace AirRTS.UI
             var sim = _session.Sim;
             int f = _selection.ControlledFaction;
             int own = 0, enemy = 0;
-            foreach (var u in sim.Units) if (u.Faction == f) own++; else enemy++;
+            // Only enemies in sight count (fog of war); radar pings are counted separately.
+            foreach (var u in sim.Units) if (u.Faction == f) own++; else if (sim.IsVisible(f, u.Id)) enemy++;
+            int pings = 0;
+            foreach (var c in sim.RadarContacts) if (c.Viewer == f) pings++;
             string side = f == 0 ? "<color=#5b8cff>A (mavi)</color>" : "<color=#ff5b4d>B (kırmızı)</color>";
             float speed = _session.TimeScale;
             _top.supportRichText = true;
             var e = sim.Economy[f];
-            _top.text = $"Kontrol: {side}    Para: {e.Money}    Hava: {Cap(e, CapacityKind.Air)}    Kara: {Cap(e, CapacityKind.Ground)}    Birlik: {own}    Rakip: {enemy}    Süre: {FormatTime(sim.Time)}    Hız: x{speed:0.#}";
+            _top.text = $"Kontrol: {side}    Para: {e.Money}    Hava: {Cap(e, CapacityKind.Air)}    Kara: {Cap(e, CapacityKind.Ground)}    Birlik: {own}    Görülen düşman: {enemy}    Radar: {pings}{(_session.RevealAll ? "    <color=#ffcc44>SİS KAPALI</color>" : "")}    Süre: {FormatTime(sim.Time)}    Hız: x{speed:0.#}";
             UpdateCommands(sim, f);
 
             _sb.Clear();

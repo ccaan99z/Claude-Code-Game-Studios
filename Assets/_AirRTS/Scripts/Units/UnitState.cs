@@ -51,6 +51,8 @@ namespace AirRTS.Units
         public Vector3 LoiterCentre;
         public UnitId AttackTarget;
         public float Cooldown;
+        /// <summary>Seconds until an attacking unit re-plans its approach to a moving target.</summary>
+        public float RepathTimer;
         /// <summary>Last reason a move could not be carried out, for the HUD; empty when fine.</summary>
         public string Blocked = "";
 

@@ -82,6 +82,11 @@ namespace AirRTS.InputControl
             if (kb != null)
             {
                 if (kb.f9Key.wasPressedThisFrame) SetControlledFaction(1 - ControlledFaction, true);
+                if (kb.f10Key.wasPressedThisFrame)
+                {
+                    _session.RevealAll = !_session.RevealAll;
+                    LastMessage = _session.RevealAll ? "Savaş sisi kapalı (test)" : "Savaş sisi açık";
+                }
                 if (kb.hKey.wasPressedThisFrame) Issue(GameCommand.Stop(ControlledFaction, _selected));
                 if (kb.equalsKey.wasPressedThisFrame || kb.numpadPlusKey.wasPressedThisFrame) _session.TimeScale = _session.TimeScale >= 1f ? _session.TimeScale * 2f : 1f;
                 if (kb.minusKey.wasPressedThisFrame || kb.numpadMinusKey.wasPressedThisFrame) _session.TimeScale = _session.TimeScale > 1f ? _session.TimeScale * 0.5f : 1f;
@@ -114,7 +119,7 @@ namespace AirRTS.InputControl
                     DragRect = null;
                 }
             }
-            if (mouse.rightButton.wasPressedThisFrame) RightClick(pos);
+            if (mouse.rightButton.wasPressedThisFrame) CommandAt(pos);
         }
 
         /// <summary>Changes the controlled faction and clears the selection.</summary>
@@ -126,6 +131,7 @@ namespace AirRTS.InputControl
             if (moveCamera && _session.Bootstrap.CameraController != null)
                 _session.Bootstrap.CameraController.JumpTo(_session.Bootstrap.Map.GetStartArea(ControlledFaction));
             LastMessage = ControlledFaction == 0 ? "Kontrol: A (mavi)" : "Kontrol: B (kırmızı)";
+            _session.ViewerFaction = ControlledFaction;
             FactionChanged?.Invoke(ControlledFaction);
         }
 
@@ -207,13 +213,20 @@ namespace AirRTS.InputControl
             return worldR * pxPerMetre;
         }
 
-        void RightClick(Vector2 screen)
+        /// <summary>Right-click command at a screen point: attack a visible enemy, otherwise move (tests call it too).</summary>
+        public void CommandAt(Vector2 screen)
         {
             if (_selected.Count == 0) return;
             var enemy = PickView(screen, ownOnly: false);
             if (enemy != null && enemy.State.Faction != ControlledFaction)
             {
                 Issue(GameCommand.Attack(ControlledFaction, _selected, enemy.State.Id));
+                return;
+            }
+            var enemyBuilding = PickBuilding(screen, ownOnly: false);
+            if (enemyBuilding != null && enemyBuilding.State.Faction != ControlledFaction)
+            {
+                Issue(GameCommand.Attack(ControlledFaction, _selected, enemyBuilding.State.Id));
                 return;
             }
             if (TryGroundPoint(screen, out Vector3 p)) Issue(GameCommand.Move(ControlledFaction, _selected, p));
@@ -254,6 +267,11 @@ namespace AirRTS.InputControl
             "already complete" => "inşaat zaten bitti",
             "no such order" => "sipariş yok",
             "cannot be built" => "bu yapı inşa edilemez",
+            "target not visible" => "hedef görünmüyor (radar işaretine ateş edilemez)",
+            "target not found" => "hedef yok",
+            "cannot attack own units" => "kendi birimine saldıramazsın",
+            "unarmed" => "silahsız",
+            "cannot target that" => "bu hedefe silahı yok",
             "no ground route" => "kara yolu yok",
             "not your unit" => "birim senin değil",
             "cannot move" => "hareket edemez",

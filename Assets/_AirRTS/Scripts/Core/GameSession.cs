@@ -35,6 +35,10 @@ namespace AirRTS.Core
         public UnitCatalog Catalog => _catalog;
         public BuildingCatalog BuildingCatalog => _buildingCatalog;
         public float TimeScale { get => _timeScale; set => _timeScale = Mathf.Clamp(value, 0f, 8f); }
+        /// <summary>Faction whose sight the views show (fog of war); the controlled faction.</summary>
+        public int ViewerFaction { get; set; }
+        /// <summary>Shows every unit regardless of fog (sandbox debugging).</summary>
+        public bool RevealAll { get; set; }
 
         /// <summary>Raised after the starting forces exist.</summary>
         public event System.Action Started;
@@ -65,12 +69,36 @@ namespace AirRTS.Core
             Sim.UnitRemoved += RemoveView;
             Sim.BuildingAdded += CreateBuildingView;
             Sim.BuildingRemoved += RemoveBuildingView;
+            Sim.Fired += OnFired;
+            _pings = new RadarPingLayer(_symbolMaterial);
+            _tracers = new ShotTracerLayer(_symbolMaterial);
+        }
+
+        ShotTracerLayer _tracers;
+
+        RadarPingLayer _pings;
+        /// <summary>Radar pings drawn for the viewer (tests).</summary>
+        public int RadarPingsShown => _pings != null ? _pings.ActiveCount : 0;
+        /// <summary>Shot lines currently drawn (tests).</summary>
+        public int TracersShown => _tracers != null ? _tracers.ActiveCount : 0;
+
+        void OnFired(UnitId attacker, UnitId target)
+        {
+            // A shot line, shown when the viewer sees the shooter or the target.
+            int viewer = ViewerFaction;
+            bool seen = RevealAll || Sim.IsVisible(viewer, attacker) || Sim.IsVisible(viewer, target);
+            if (seen && Sim.TryGetTarget(attacker, out Vector3 from, out _, out int af) && Sim.TryGetTarget(target, out Vector3 to, out _, out _))
+                _tracers.Add(from, to, af);
+            var a = ViewOf(attacker);
+            if (a == null || a.Hidden) return;
+            foreach (var p in UnitVisuals.EffectProviders) p.OnFired(a, ViewOf(target));
         }
 
         void Start()
         {
             if (_rules != null && _buildingCatalog != null) Sim.SetupEconomy(_rules, _buildingCatalog);
             if (_scenario != null) SpawnScenario(_scenario);
+            Sim.RefreshVisibility();
             Started?.Invoke();
         }
 
@@ -102,8 +130,20 @@ namespace AirRTS.Core
             Sim.Advance(Time.deltaTime * _timeScale);
             bool strategic = _bootstrap.StrategicView != null && _bootstrap.StrategicView.ShowingStrategic;
             float a = Sim.Interpolation;
-            foreach (var v in _views.Values) v.Sync(a, strategic);
-            foreach (var b in _buildingViews.Values) b.Sync(strategic);
+            int viewer = ViewerFaction;
+            foreach (var v in _views.Values)
+            {
+                v.SetHidden(!RevealAll && v.State.Faction != viewer && !Sim.IsVisible(viewer, v.State.Id));
+                v.Sync(a, strategic);
+            }
+            foreach (var b in _buildingViews.Values)
+            {
+                // Structures once seen stay on the map (classic fog of war).
+                b.SetHidden(!RevealAll && b.State.Faction != viewer && !b.State.SeenBy[viewer]);
+                b.Sync(strategic);
+            }
+            _pings.Sync(Sim, viewer, strategic);
+            _tracers.Tick(Time.deltaTime);
         }
 
         /// <summary>The view of a structure, or null.</summary>

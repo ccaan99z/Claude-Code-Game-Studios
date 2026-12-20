@@ -101,6 +101,7 @@ namespace AirRTS.Core
             float dt = TickSeconds;
             for (int i = 0; i < _units.Count; i++) UnitMovement.Step(_units[i], Terrain, dt);
             TickBuildings(dt);
+            TickCombat(dt);
             Time += dt;
             TickCount++;
         }
@@ -144,6 +145,8 @@ namespace AirRTS.Core
                         else { rejected++; reason = units[i].Blocked; }
                     }
                     break;
+                case CommandType.Attack:
+                    return ExecuteAttack(cmd, units, ref rejected, ref reason);
                 default:
                     rejected += units.Count;
                     reason = "order not available yet";

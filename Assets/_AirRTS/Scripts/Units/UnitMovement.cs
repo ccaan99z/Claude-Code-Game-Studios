@@ -137,7 +137,7 @@ namespace AirRTS.Units
             if (next.x < 0f || next.z < 0f || next.x > size || next.z > size)
             {
                 u.LoiterCentre = new Vector3(Mathf.Clamp(next.x, 600f, size - 600f), 0f, Mathf.Clamp(next.z, 600f, size - 600f));
-                if (u.Path.Count == 0) u.Order = UnitOrder.Idle;
+                if (u.Path.Count == 0 && u.Order == UnitOrder.Move) u.Order = UnitOrder.Idle;
             }
             u.Position = next;
         }

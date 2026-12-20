@@ -158,6 +158,15 @@ namespace AirRTS.EditorTools
                 foreach (var p in produces) d.produces.Add(units.Get(p));
                 EditorUtility.SetDirty(d);
             }
+            if (created || d.dataVersion < 2)
+            {
+                // v2 (P0.4): sight, radar and defence weapons.
+                d.sightRange = id switch { "command_center" => 1000f, "control_tower" => 1200f, "radar_station" => 800f, "aa_site" => 1200f, _ => 600f };
+                d.radarRange = id switch { "command_center" => 1800f, "radar_station" => 4000f, _ => 0f };
+                if (id == "aa_site") { d.attackRange = 1600f; d.damage = 20f; d.cooldown = 1f; d.targets = TargetMask.Air; }
+                d.dataVersion = 2;
+                EditorUtility.SetDirty(d);
+            }
             catalog.buildings.Add(d);
         }
 

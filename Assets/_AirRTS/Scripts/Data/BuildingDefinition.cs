@@ -47,8 +47,21 @@ namespace AirRTS.Data
         [Tooltip("Ground army capacity this structure adds when complete (GDD §4.3: logistics).")]
         [Min(0)] public int groundCapacity;
         [Min(0)] public float sightRange = 600f;
+        [Tooltip("Radar coverage radius, m (0 = no radar). Radar shows only anonymous pings (GDD §7).")]
+        [Min(0)] public float radarRange;
+
+        [Header("Weapon (defence structures)")]
+        [Min(0)] public float attackRange;
+        [Min(0)] public float damage;
+        [Min(0.05f)] public float cooldown = 2f;
+        public TargetMask targets = TargetMask.None;
+        [Tooltip("Data format version written by the game data builder.")]
+        [HideInInspector] public int dataVersion;
         [Tooltip("Unit types this structure can produce.")]
         public List<UnitDefinition> produces = new List<UnitDefinition>();
+
+        /// <summary>True when the structure has a weapon (structures do not run out of ammo in the prototype).</summary>
+        public bool IsArmed => damage > 0f && attackRange > 0f && targets != TargetMask.None;
 
         /// <summary>True when players may place it.</summary>
         public bool Buildable => cost > 0;

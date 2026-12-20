@@ -26,6 +26,12 @@ MonoBehaviour:
   airCapacity: 6
   groundCapacity: 0
   sightRange: 600
+  radarRange: 0
+  attackRange: 0
+  damage: 0
+  cooldown: 2
+  targets: 0
+  dataVersion: 2
   produces:
   - {fileID: 11400000, guid: 98d88d6e14cc18c45bede8ed7282e434, type: 2}
   - {fileID: 11400000, guid: 2fa2bbf8a98949d4b98f64d349c7f445, type: 2}

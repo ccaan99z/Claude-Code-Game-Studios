@@ -111,6 +111,11 @@ namespace AirRTS.Buildings
         /// <summary>True while someone is working on the site this tick (for the HUD).</summary>
         public bool Working;
         public readonly List<ProductionItem> Queue = new List<ProductionItem>();
+        /// <summary>Per faction: has that faction ever seen this structure (fog of war keeps seen structures on the map).</summary>
+        public readonly bool[] SeenBy = new bool[2];
+        public float Cooldown;
+        /// <summary>Seconds until this structure's next radar sweep.</summary>
+        public float RadarTimer;
 
         public BuildingState(UnitId id, int faction, BuildingDefinition def, Footprint area, float groundHeight, int socket)
         {

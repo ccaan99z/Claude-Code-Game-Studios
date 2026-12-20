@@ -25,5 +25,11 @@ MonoBehaviour:
   height: 6
   airCapacity: 0
   groundCapacity: 0
-  sightRange: 600
+  sightRange: 1200
+  radarRange: 0
+  attackRange: 1600
+  damage: 20
+  cooldown: 1
+  targets: 2
+  dataVersion: 2
   produces: []
