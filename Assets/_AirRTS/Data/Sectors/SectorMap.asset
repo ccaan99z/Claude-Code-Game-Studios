@@ -1,0 +1,165 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4c51aeeaf85e2544a859524eb1818bac, type: 3}
+  m_Name: SectorMap
+  m_EditorClassIdentifier: AirRTS.Runtime::AirRTS.Data.SectorMap
+  sectors:
+  - id: base0
+    displayName: "Ana \xFCs A"
+    kind: 0
+    point: {x: 1600, y: 1826.2742}
+    radius: 160
+    perMinute: 0
+    home: 0
+    neighbours:
+    - mine0
+    - hub0
+    - plant0
+  - id: base1
+    displayName: "Ana \xFCs B"
+    kind: 0
+    point: {x: 6400, y: 6173.7256}
+    radius: 160
+    perMinute: 0
+    home: 1
+    neighbours:
+    - mine1
+    - hub1
+    - plant1
+  - id: mine0
+    displayName: Maden A
+    kind: 1
+    point: {x: 2450, y: 2150}
+    radius: 160
+    perMinute: 240
+    home: -1
+    neighbours:
+    - base0
+    - hub0
+    - hill0
+    - plant0
+  - id: mine1
+    displayName: Maden B
+    kind: 1
+    point: {x: 5550, y: 5850}
+    radius: 160
+    perMinute: 240
+    home: -1
+    neighbours:
+    - base1
+    - hub1
+    - hill1
+    - plant1
+  - id: plant0
+    displayName: Sanayi A
+    kind: 1
+    point: {x: 1250, y: 4350}
+    radius: 160
+    perMinute: 180
+    home: -1
+    neighbours:
+    - base0
+    - strip0
+    - hub0
+    - mine0
+  - id: plant1
+    displayName: Sanayi B
+    kind: 1
+    point: {x: 6750, y: 3650}
+    radius: 160
+    perMinute: 180
+    home: -1
+    neighbours:
+    - base1
+    - strip1
+    - hub1
+    - mine1
+  - id: hub0
+    displayName: Lojistik A
+    kind: 2
+    point: {x: 2850, y: 3700}
+    radius: 160
+    perMinute: 0
+    home: -1
+    neighbours:
+    - base0
+    - mine0
+    - plant0
+    - hill0
+    - hill1
+    - strip0
+  - id: hub1
+    displayName: Lojistik B
+    kind: 2
+    point: {x: 5150, y: 4300}
+    radius: 160
+    perMinute: 0
+    home: -1
+    neighbours:
+    - base1
+    - mine1
+    - plant1
+    - hill1
+    - hill0
+    - strip1
+  - id: hill0
+    displayName: Zafer A
+    kind: 3
+    point: {x: 4100, y: 2950}
+    radius: 160
+    perMinute: 10
+    home: -1
+    neighbours:
+    - mine0
+    - hub0
+    - hub1
+    - strip1
+    - strip0
+    - hill1
+  - id: hill1
+    displayName: Zafer B
+    kind: 3
+    point: {x: 3900, y: 5050}
+    radius: 160
+    perMinute: 10
+    home: -1
+    neighbours:
+    - mine1
+    - hub0
+    - hub1
+    - strip0
+    - strip1
+    - hill0
+  - id: strip0
+    displayName: "Hava \xFCss\xFC A"
+    kind: 4
+    point: {x: 2075.6233, y: 5603.034}
+    radius: 160
+    perMinute: 0
+    home: -1
+    neighbours:
+    - plant0
+    - hill1
+    - hub0
+    - hill0
+  - id: strip1
+    displayName: "Hava \xFCss\xFC B"
+    kind: 4
+    point: {x: 5924.377, y: 2396.9658}
+    radius: 160
+    perMinute: 0
+    home: -1
+    neighbours:
+    - plant1
+    - hill0
+    - hub1
+    - hill1

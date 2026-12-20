@@ -36,6 +36,9 @@ namespace AirRTS.Units
 
         public float Hp;
         public int Ammo;
+        public int Cargo;
+        internal float Refill;
+        public AirRTS.Core.SupplyRoute Route { get; internal set; }
         public Vector3 Position;
         /// <summary>Position at the previous tick, for view interpolation.</summary>
         public Vector3 PreviousPosition;

@@ -1,4 +1,8 @@
 using AirRTS.Data;
+using AirRTS.Core;
+using AirRTS.World;
+using AirRTS.Units;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
@@ -19,7 +23,7 @@ namespace AirRTS.EditorTools
         public const string BuildingCatalogPath = BuildingDir + "/BuildingCatalog.asset";
         public const string RulesPath = SandboxSceneBuilder.Root + "/Data/Rules/GameRules.asset";
         /// <summary>Version 2 (P0.3) added UnitDefinition.buildTime; version 3 adopted the balance table's build times.</summary>
-        const int DataVersion = 3;
+        const int DataVersion = 4;
 
         [MenuItem("AirRTS/Data/Create Missing Game Data")]
         public static UnitCatalog Build()
@@ -167,12 +171,105 @@ namespace AirRTS.EditorTools
                 d.dataVersion = 2;
                 EditorUtility.SetDirty(d);
             }
+            if (created || d.dataVersion < 3)
+            {
+                d.stockCapacity = id switch
+                {
+                    "command_center" => 2000, "ammo_depot" => 1500, "logistics_center" => 1000,
+                    "logistics_outpost" => 600, "forward_airfield" => 800, "helipad" => 200,
+                    "runway" => 800, _ => 0
+                };
+                d.dataVersion = 3;
+                EditorUtility.SetDirty(d);
+            }
             catalog.buildings.Add(d);
+        }
+
+        public static SectorMap BuildSectors(MapDefinition map, ITerrainQuery terrain)
+        {
+            const string folder = SandboxSceneBuilder.Root + "/Data/Sectors";
+            EnsureFolder(folder);
+            var asset = LoadOrCreate<SectorMap>(folder + "/SectorMap.asset", out bool created);
+            if (!created && asset.sectors.Count > 0) return asset;
+            var sim = new Simulation(terrain, map);
+            sim.SetupEconomy(Rules, Buildings);
+            if (sim.Headquarters(0) == null || sim.Headquarters(1) == null)
+                throw new System.InvalidOperationException("Sector build: base headquarters missing (map or rules not loaded).");
+            var sectors = new System.Collections.Generic.List<SectorDefinition>();
+            var path = new System.Collections.Generic.List<Vector3>();
+            bool Valid(Vector2 p)
+            {
+                float h = terrain.GetHeight(p.x, p.y);
+                if (h <= terrain.WaterLevel + 2) return false;
+                foreach (var offset in new[] { Vector2.left, Vector2.right, Vector2.up, Vector2.down })
+                {
+                    var sample = p + 20 * offset;
+                    if (Mathf.Abs(h - terrain.GetHeight(sample.x, sample.y)) > 4) return false;
+                }
+                return GroundPathing.Plan(terrain, sim.Fords, map.startAreaA, p, path)
+                    || GroundPathing.Plan(terrain, sim.Fords, map.GetStartArea(1), p, path);
+            }
+
+            void Pair(string id, string name, SectorKind kind, Vector2 point, int rate = 0)
+            {
+                bool home = kind == SectorKind.Base;
+                if (!home)
+                {
+                    for (int i = 0; ; i++)
+                    {
+                        if (i > 900) throw new System.InvalidOperationException("No dry sector pair for " + id);
+                        var p = point + 20 * Mathf.Sqrt(i) * new Vector2(Mathf.Cos(i * 2.4f), Mathf.Sin(i * 2.4f));
+                        if (!Valid(p) || !Valid(map.Center * 2 - p)) continue;
+                        if (id == "mine" && !GroundPathing.IsDry(terrain, map.startAreaA + new Vector2(260, 120), p)) continue;
+                        point = p;
+                        break;
+                    }
+                }
+                for (int f = 0; f < 2; f++)
+                    sectors.Add(new SectorDefinition {
+                        id = id + f, displayName = name + (f == 0 ? " A" : " B"), kind = kind,
+                        point = home ? sim.Headquarters(f).Area.Centre : f == 0 ? point : map.Center * 2 - point,
+                        home = home ? f : -1, perMinute = rate
+                    });
+            }
+            Pair("base", "Ana üs", SectorKind.Base, default);
+            Pair("mine", "Maden", SectorKind.Economy, new Vector2(2450, 2150), 240);
+            Pair("plant", "Sanayi", SectorKind.Economy, new Vector2(1250, 4350), 180);
+            Pair("hub", "Lojistik", SectorKind.Logistics, new Vector2(2850, 3700));
+            Pair("hill", "Zafer", SectorKind.Victory, new Vector2(4100, 2950), 10);
+            Pair("strip", "Hava üssü", SectorKind.Airbase, new Vector2(2100, 5650));
+            void Link(SectorDefinition a, SectorDefinition b)
+            {
+                if (!a.neighbours.Contains(b.id)) a.neighbours.Add(b.id);
+                if (!b.neighbours.Contains(a.id)) b.neighbours.Add(a.id);
+            }
+            foreach (var a in sectors)
+                foreach (var b in sectors.Where(x => x != a).OrderBy(x => (x.point - a.point).sqrMagnitude).Take(3))
+                    Link(a, b);
+            // Guarantee a connected backbone even after terrain adjustments.
+            for (int i = 2; i < sectors.Count; i++) Link(sectors[i], sectors[i - 2]);
+            Link(sectors[8], sectors[9]);
+            asset.sectors = sectors;
+            EditorUtility.SetDirty(asset);
+            AssetDatabase.SaveAssets();
+            return asset;
         }
 
         static void BuildRules()
         {
             var rules = LoadOrCreate<GameRules>(RulesPath, out bool created);
+            if (created || rules.dataVersion < 1)
+            {
+                rules.captureSeconds = 20;
+                rules.isolatedIncome = rules.controlBonus = rules.reinforcementTimeFactor = 0.5f;
+                rules.ammoPrice = 2;
+                rules.startingStock = 600;
+                rules.resupplyRange = 80;
+                rules.resupplyRate = 10;
+                rules.reinforceRange = 300;
+                rules.dataVersion = 1;
+                EditorUtility.SetDirty(rules);
+            }
             if (!created && rules.baseSockets.Count > 0) return;
             rules.baseSockets.Clear();
             // Local frame: x right, y towards the map centre. The runway runs along y.
@@ -201,6 +298,7 @@ namespace AirRTS.EditorTools
                 d.displayName = name;
                 d.reference = reference;
                 setup(d);
+                d.cargoCapacity = id == "ground_supply" ? 300 : id == "air_transport_helo" ? 200 : 0;
                 d.dataVersion = DataVersion;
                 EditorUtility.SetDirty(d);
             }
@@ -211,6 +309,7 @@ namespace AirRTS.EditorTools
                 setup(fresh);
                 // v2 added buildTime; v3 took the build times of design/balance/birim_dengesi.csv.
                 if (d.dataVersion < 3) d.buildTime = fresh.buildTime;
+                d.cargoCapacity = id == "ground_supply" ? 300 : id == "air_transport_helo" ? 200 : 0;
                 d.dataVersion = DataVersion;
                 Object.DestroyImmediate(fresh);
                 EditorUtility.SetDirty(d);

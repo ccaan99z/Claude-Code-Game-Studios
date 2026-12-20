@@ -41,6 +41,7 @@ namespace AirRTS.Data
         [Min(0)] public float buildTime = 20f;
         [Tooltip("Data format version written by the game data builder (lets it fill fields added later).")]
         [HideInInspector] public int dataVersion;
+        [Min(0)] public int cargoCapacity;
 
         [Header("Movement")]
         [Tooltip("Top speed, m/s.")]

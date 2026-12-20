@@ -74,6 +74,8 @@ namespace AirRTS.Core
         {
             if (u == null || !u.Alive) return;
             u.Alive = false;
+            u.Cargo = 0;
+            u.Route = null;
             _units.Remove(u);
             _byId.Remove(u.Id.Value);
             foreach (var g in _groups) g.Members.Remove(u.Id);
@@ -102,6 +104,8 @@ namespace AirRTS.Core
             for (int i = 0; i < _units.Count; i++) UnitMovement.Step(_units[i], Terrain, dt);
             TickBuildings(dt);
             TickCombat(dt);
+            TickSectors();
+            if (Rules != null) TickSupply(dt);
             Time += dt;
             TickCount++;
         }
@@ -115,6 +119,11 @@ namespace AirRTS.Core
             if (cmd == null) return new CommandResult(0, 0, "no command");
             switch (cmd.Type)
             {
+                case CommandType.Reinforce: return Reinforce(cmd);
+                case CommandType.BuyAmmo:
+                case CommandType.SetRoute:
+                case CommandType.ClearRoute:
+                case CommandType.PauseRoute: return SupplyCommand(cmd);
                 case CommandType.Build: return ExecuteBuild(cmd);
                 case CommandType.Produce: return ExecuteProduce(cmd);
                 case CommandType.Cancel: return ExecuteCancel(cmd);
@@ -128,6 +137,7 @@ namespace AirRTS.Core
                 if (u == null) { rejected++; reason = "unit not found"; continue; }
                 if (u.Faction != cmd.IssuerFaction) { rejected++; reason = "not your unit"; continue; }
                 if (u.Def.movementKind == MovementKind.None && cmd.Type == CommandType.Move) { rejected++; reason = "cannot move"; continue; }
+                if (cmd.Type == CommandType.Stop || cmd.Type == CommandType.Move) u.Route = null;
                 units.Add(u);
             }
 
@@ -221,7 +231,7 @@ namespace AirRTS.Core
                 g.TargetComposition.TryGetValue(u.Def.id, out int n);
                 g.TargetComposition[u.Def.id] = n + 1;
             }
-            _groups.RemoveAll(x => x.IsEmpty);
+            _groups.RemoveAll(x => x.IsEmpty && !_jobs.ContainsKey(x));
             if (!g.IsEmpty) _groups.Add(g);
             return g;
         }

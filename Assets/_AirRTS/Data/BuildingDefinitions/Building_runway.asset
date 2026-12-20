@@ -31,5 +31,6 @@ MonoBehaviour:
   damage: 0
   cooldown: 2
   targets: 0
-  dataVersion: 2
+  dataVersion: 3
+  stockCapacity: 800
   produces: []

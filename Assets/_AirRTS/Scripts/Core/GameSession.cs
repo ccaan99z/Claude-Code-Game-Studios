@@ -53,7 +53,9 @@ namespace AirRTS.Core
             _symbolMaterial = symbolMaterial;
         }
 
-        /// <summary>Sets the economy data the scene builder serialises (P0.3).</summary>
+        [SerializeField] SectorMap _sectorMap;
+        public void ConfigureSectors(SectorMap map) => _sectorMap = map;
+
         public void ConfigureEconomy(GameRules rules, BuildingCatalog buildings)
         {
             _rules = rules;
@@ -97,6 +99,8 @@ namespace AirRTS.Core
         void Start()
         {
             if (_rules != null && _buildingCatalog != null) Sim.SetupEconomy(_rules, _buildingCatalog);
+            Sim.ConfigureSectors(_sectorMap);
+            if (_sectorMap != null) gameObject.AddComponent<SectorMarkers>().Initialize(this, _symbolMaterial);
             if (_scenario != null) SpawnScenario(_scenario);
             Sim.RefreshVisibility();
             Started?.Invoke();

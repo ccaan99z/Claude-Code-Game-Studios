@@ -201,6 +201,41 @@ namespace AirRTS.Tests
             Shot(cam, "p03_codex_helo.png");
         }
 
+        [UnityTest, Explicit]
+        public IEnumerator CaptureP05()
+        {
+            Directory.CreateDirectory(Dir);
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/_AirRTS/Scenes/Sandbox_8km.unity",
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var session = Object.FindAnyObjectByType<GameSession>();
+            session.TimeScale = 0;
+            var sim = session.Sim;
+            var rts = session.Bootstrap.CameraController;
+            rts.ReadDeviceInput = false;
+            var cam = rts.GetComponent<Camera>();
+            var selection = Object.FindAnyObjectByType<SelectionController>();
+            selection.ReadDeviceInput = false;
+            var truck = sim.UnitsOf(0).First(u => u.Def.id == "ground_supply");
+            var hq = sim.Headquarters(0);
+            var point = hq.Area.Centre + new Vector2(-250, -130);
+            var def = session.BuildingCatalog.Get("ammo_depot");
+            var depot = sim.PlaceBuilding(def, 0, new AirRTS.Buildings.Footprint(point, def.footprint, 0));
+            selection.SetSelection(new[] { truck.Id });
+            Assert.IsTrue(sim.Execute(GameCommand.SetRoute(0, selection.Selected, hq.Id, depot.Id)).Ok);
+            for (int i = 0; i < 1500 && truck.Cargo == 0; i++) sim.Tick();
+            Assert.Greater(truck.Cargo, 0);
+            for (int i = 0; i < 180; i++) sim.Tick();
+            rts.JumpTo((hq.Area.Centre + point) / 2);
+            rts.SetHeightImmediate(310);
+            for (int i = 0; i < 10; i++) yield return null;
+            Shot(cam, "p05_supply_route.png");
+            selection.SetSelection(new AirRTS.Units.UnitId[0]);
+            rts.Step(new AirRTS.CameraSystem.CameraInput { ToggleStrategic = true }, 1f / 30f);
+            for (int i = 0; i < 90; i++) { rts.Step(default, 1f / 30f); yield return null; }
+            Shot(cam, "p05_sectors_strategic.png");
+        }
+
         internal static void Shot(Camera cam, string file)
         {
             var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.IO;
 using AirRTS.Audio;
 using AirRTS.Buildings;
@@ -116,6 +116,8 @@ namespace AirRTS.EditorTools
             var session = gameGo.AddComponent<GameSession>();
             session.Configure(bootstrap, catalog, GameDataBuilder.Scenario, unitMat, symbolMat);
             session.ConfigureEconomy(GameDataBuilder.Rules, GameDataBuilder.Buildings);
+            // Reload the map asset: the data builders above refresh the asset database, which can drop the earlier reference.
+            session.ConfigureSectors(GameDataBuilder.BuildSectors(AssetDatabase.LoadAssetAtPath<MapDefinition>(MapPath), query));
             var selection = gameGo.AddComponent<SelectionController>();
             selection.Configure(session, cam);
             gameGo.AddComponent<BuildPlacementController>().Configure(session, selection, symbolMat);

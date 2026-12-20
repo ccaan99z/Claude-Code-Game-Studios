@@ -14,7 +14,7 @@ namespace AirRTS.Orders
         /// <summary>Queue a unit at a production structure (TargetEntity).</summary>
         Produce = 4,
         /// <summary>Cancel the queue item QueueIndex of TargetEntity, or the site itself when it is unfinished and QueueIndex is -1.</summary>
-        Cancel = 5,
+        Cancel = 5, BuyAmmo, SetRoute, PauseRoute, ClearRoute, Reinforce,
     }
 
     /// <summary>
@@ -36,6 +36,39 @@ namespace AirRTS.Orders
         /// <summary>Build: airfield socket index for socket structures, otherwise -1.</summary>
         public int Socket = -1;
         public int QueueIndex = -1;
+        public UnitId Destination;
+        public int Amount;
+        public UnitGroup Group;
+
+        public static GameCommand BuyAmmo(int faction, UnitId building, int amount) =>
+            new GameCommand { Type = CommandType.BuyAmmo, IssuerFaction = faction, TargetEntity = building, Amount = amount };
+
+        public static GameCommand Reinforce(int faction, UnitGroup group, UnitId building) =>
+            new GameCommand { Type = CommandType.Reinforce, IssuerFaction = faction, Group = group, TargetEntity = building };
+
+        public static GameCommand SetRoute(int faction, IEnumerable<UnitId> carriers, UnitId source, UnitId destination, int amount = 0)
+        {
+            var c = Stop(faction, carriers);
+            c.Type = CommandType.SetRoute;
+            c.TargetEntity = source;
+            c.Destination = destination;
+            c.Amount = amount;
+            return c;
+        }
+
+        public static GameCommand ClearRoute(int faction, IEnumerable<UnitId> carriers)
+        {
+            var c = Stop(faction, carriers);
+            c.Type = CommandType.ClearRoute;
+            return c;
+        }
+
+        public static GameCommand PauseRoute(int faction, IEnumerable<UnitId> carriers)
+        {
+            var c = Stop(faction, carriers);
+            c.Type = CommandType.PauseRoute;
+            return c;
+        }
 
         public static GameCommand Build(int faction, BuildingDefinition building, Vector3 position, float yaw, int socket, IEnumerable<UnitId> builders)
         {

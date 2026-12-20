@@ -92,6 +92,8 @@ namespace AirRTS.Buildings
     /// </summary>
     public sealed class BuildingState
     {
+        public int Stock;
+        public int StockCapacity => Def.stockCapacity;
         public readonly UnitId Id;
         public readonly int Faction;
         public readonly BuildingDefinition Def;

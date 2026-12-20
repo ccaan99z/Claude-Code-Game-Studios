@@ -98,11 +98,22 @@ namespace AirRTS.InputControl
                     if (ctrl) AssignGroup(n); else SelectGroup(n);
                 }
             }
+            if (ChoosingRoute && (kb?.escapeKey.wasPressedThisFrame == true || mouse?.rightButton.wasPressedThisFrame == true))
+            {
+                ChoosingRoute = false;
+                LastMessage = "";
+                return;
+            }
             if (mouse == null) return;
             Vector2 pos = mouse.position.ReadValue();
             if (MouseCaptured) { _pressing = false; DragRect = null; return; }
             bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
             if (overUi && !_pressing) return;
+            if (ChoosingRoute)
+            {
+                if (mouse.leftButton.wasPressedThisFrame) ClickSelect(pos, false);
+                return;
+            }
             bool shift = kb != null && (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed);
 
             if (mouse.leftButton.wasPressedThisFrame) { _pressing = true; _pressPos = pos; }
@@ -125,6 +136,7 @@ namespace AirRTS.InputControl
         /// <summary>Changes the controlled faction and clears the selection.</summary>
         public void SetControlledFaction(int faction, bool moveCamera)
         {
+            ChoosingRoute = false;
             ControlledFaction = Mathf.Clamp(faction, 0, Simulation.FactionCount - 1);
             _selected.Clear();
             SelectedBuilding = UnitId.None;
@@ -152,6 +164,22 @@ namespace AirRTS.InputControl
         /// <summary>Selects the own unit under the cursor (or clears the selection).</summary>
         public void ClickSelect(Vector2 screen, bool add)
         {
+            if (ChoosingRoute)
+            {
+                var site = PickBuilding(screen, true);
+                if (site == null) return;
+                if (!_source.IsValid)
+                {
+                    _source = site.State.Id;
+                    LastMessage = "Rota: hedef seç";
+                }
+                else
+                {
+                    ChoosingRoute = false;
+                    Issue(GameCommand.SetRoute(ControlledFaction, Carriers(), _source, site.State.Id));
+                }
+                return;
+            }
             var v = PickView(screen, ownOnly: true);
             if (!add) _selected.Clear();
             SelectedBuilding = UnitId.None;
@@ -247,9 +275,39 @@ namespace AirRTS.InputControl
             return r;
         }
 
-        /// <summary>Turkish text for a simulation refusal reason.</summary>
+        UnitId _source;
+        public bool ChoosingRoute { get; private set; }
+        public IEnumerable<UnitId> Carriers()
+        {
+            foreach (var u in SelectedUnits) if (u.Def.cargoCapacity > 0) yield return u.Id;
+        }
+
+        public void BeginRoute()
+        {
+            ChoosingRoute = true;
+            _source = UnitId.None;
+            LastMessage = "Rota: kaynak seç";
+        }
+
         public static string Translate(string reason) => reason switch
         {
+            "no economy" => "ekonomi hazır değil",
+            "stock full" => "stok alanı yetersiz",
+            "no stock here" => "bu yapıda depo yok",
+            "invalid amount" => "geçersiz miktar",
+            "same building" => "farklı bir hedef seç",
+            "not a carrier" => "taşıyıcı seç",
+            "no route" => "rota yok",
+            "paused" => "duraklatıldı",
+            "source empty" => "kaynak boş",
+            "destination full" => "hedef dolu",
+            "route lost" => "rota kaybedildi",
+            "not your group" => "grup senin değil",
+            "reinforcing" => "takviye hazırlanıyor",
+            "nothing missing" => "grup tam",
+            "not connected" => "üs bağlantısı yok",
+            "too far" => "çok uzak",
+            "forward base cannot reinforce" => "ileri üste takviye yapılamaz",
             "not enough money" => "para yetmiyor",
             "air capacity full" => "hava kapasitesi dolu",
             "ground capacity full" => "kara kapasitesi dolu",
@@ -260,7 +318,7 @@ namespace AirRTS.InputControl
             "too steep" => "zemin çok eğimli",
             "blocked" => "yer dolu",
             "airfield space" => "havaalanına ayrılmış alan",
-            "outside your build area" => "inşaat alanının dışında (üsse ya da bir inşaat aracına yakın olmalı)",
+            "outside your build area" => "inşaat alanının dışında (üsse, kontrol noktasına veya inşaat aracına yaklaş)",
             "outside the map" => "harita dışı",
             "needs an airfield slot" => "havaalanında boş bir yuva gerekli",
             "not your airfield" => "havaalanı senin değil",

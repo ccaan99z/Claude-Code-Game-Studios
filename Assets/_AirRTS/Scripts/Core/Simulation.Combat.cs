@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using AirRTS.Buildings;
 using AirRTS.Data;
@@ -236,6 +236,11 @@ namespace AirRTS.Core
         {
             var set = _visible[f];
             set.Clear();
+            foreach (var s in Sectors)
+            {
+                var p = s.Def.point;
+                if (Seen(f, new Vector3(p.x, Terrain.GetHeight(p.x, p.y) + 2, p.y))) s.KnownOwner[f] = s.Owner;
+            }
             foreach (var e in _units)
             {
                 if (e.Faction == f) continue;
@@ -321,6 +326,7 @@ namespace AirRTS.Core
                 if (!u.Def.IsArmed) { rejected++; reason = "unarmed"; continue; }
                 if (!u.Def.CanTarget(cat)) { rejected++; reason = "cannot target that"; continue; }
                 u.Order = UnitOrder.Attack;
+                u.Route = null;
                 u.AttackTarget = cmd.TargetEntity;
                 u.Blocked = "";
                 u.RepathTimer = 0f;

@@ -12,6 +12,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 278a5246a28468f4ba05ec14530b4f12, type: 3}
   m_Name: GameRules
   m_EditorClassIdentifier: AirRTS.Runtime::AirRTS.Data.GameRules
+  dataVersion: 1
+  captureSeconds: 20
+  isolatedIncome: 0.5
+  controlBonus: 0.5
+  ammoPrice: 2
+  resupplyRange: 80
+  resupplyRate: 10
+  reinforceRange: 300
+  reinforcementTimeFactor: 0.5
+  startingStock: 600
   startingMoney: 6000
   maxQueue: 5
   baseBuildRadius: 700
@@ -19,6 +29,9 @@ MonoBehaviour:
   builderWorkRange: 60
   maxFootprintSlope: 0.12
   buildingGap: 6
+  visibilityInterval: 0.25
+  radarSweepInterval: 4
+  radarPingDuration: 6
   baseSockets:
   - kind: hq
     local: {x: -160, y: 160}

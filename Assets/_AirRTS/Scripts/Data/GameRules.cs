@@ -26,6 +26,16 @@ namespace AirRTS.Data
         }
 
         [Header("Economy")]
+        [HideInInspector] public int dataVersion;
+        [Tooltip("Uncontested seconds to take ownership directly, including enemy sectors.")]
+        [Min(0.1f)] public float captureSeconds = 20;
+        [Tooltip("Isolated economy sectors still pay half by default. Zero disables isolated income.")]
+        [Range(0, 1)] public float isolatedIncome = 0.5f;
+        [Min(0)] public float controlBonus = 0.5f;
+        [Min(0)] public int ammoPrice = 2;
+        [Min(1)] public float resupplyRange = 80, resupplyRate = 10, reinforceRange = 300;
+        [Min(0)] public float reinforcementTimeFactor = 0.5f;
+        [Min(0)] public int startingStock = 600;
         [Min(0)] public int startingMoney = 6000;
         [Tooltip("Production orders a structure may hold at once.")]
         [Min(1)] public int maxQueue = 5;

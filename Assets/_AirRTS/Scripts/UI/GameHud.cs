@@ -1,5 +1,6 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Text;
+using System.Linq;
 using AirRTS.Buildings;
 using AirRTS.Core;
 using AirRTS.Data;
@@ -103,7 +104,7 @@ namespace AirRTS.UI
             layout.childForceExpandHeight = false; layout.childAlignment = TextAnchor.LowerCenter;
 
             var topBar = Panel(canvasGo.transform, "Top", new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -44), Vector2.zero);
-            _top = Label(topBar, font, 22, TextAnchor.MiddleLeft, new Vector2(16, 0));
+            _top = Label(topBar, font, 18, TextAnchor.MiddleLeft, new Vector2(16, 0));
 
             var bottom = Panel(canvasGo.transform, "Selection", new Vector2(0, 0), new Vector2(0.55f, 0), Vector2.zero, new Vector2(0, 210));
             _bottom = Label(bottom, font, 18, TextAnchor.UpperLeft, new Vector2(14, -8));
@@ -187,7 +188,7 @@ namespace AirRTS.UI
             float speed = _session.TimeScale;
             _top.supportRichText = true;
             var e = sim.Economy[f];
-            _top.text = $"Kontrol: {side}    Para: {e.Money}    Hava: {Cap(e, CapacityKind.Air)}    Kara: {Cap(e, CapacityKind.Ground)}    Birlik: {own}    Görülen düşman: {enemy}    Radar: {pings}{(_session.RevealAll ? "    <color=#ffcc44>SİS KAPALI</color>" : "")}    Süre: {FormatTime(sim.Time)}    Hız: x{speed:0.#}";
+            _top.text = $"Kontrol: {side}    Para: {e.Money}    Gelir: {sim.IncomePerMinute(f):0.##}/dk    Zafer: {sim.VictoryPoints[f]}    Hava: {Cap(e, CapacityKind.Air)}    Kara: {Cap(e, CapacityKind.Ground)}    Birlik: {own}    Görülen düşman: {enemy}    Radar: {pings}{(_session.RevealAll ? "    <color=#ffcc44>SİS KAPALI</color>" : "")}    Süre: {FormatTime(sim.Time)}    Hız: x{speed:0.#}";
             UpdateCommands(sim, f);
 
             _sb.Clear();
@@ -235,14 +236,42 @@ namespace AirRTS.UI
 
         // ------------------------------------------------------------ command panel
 
+        UnitGroup _group;
+        BuildingState _reinforcementSite;
+        int _cost;
+        bool _carriers;
+
         void UpdateCommands(Simulation sim, int faction)
         {
             var b = _selection.SelectedBuildingState;
             bool builder = false;
             foreach (var u in _selection.SelectedUnits) if (u.Def.canBuild) { builder = true; break; }
+            _carriers = _selection.Carriers().Any();
+            _group = null;
+            _reinforcementSite = null;
+            _cost = 0;
+            if (b == null && _selection.Selected.Count > 0)
+            {
+                int alive = _selection.SelectedUnits.Count();
+                foreach (var g in sim.Groups)
+                {
+                    if (g.Faction != faction || g.IsEmpty || g.Members.Count != alive ||
+                        !g.Members.All(id => _selection.Selected.Contains(id))) continue;
+                    _group = g;
+                    foreach (var site in sim.BuildingsOf(faction))
+                        if (sim.CheckReinforcement(faction, g, site, out int price) == "")
+                        {
+                            _reinforcementSite = site;
+                            _cost = price;
+                            break;
+                        }
+                    break;
+                }
+            }
             string key = _placement != null && _placement.Active != null ? "place" :
                          b != null ? $"b{b.Id.Value}:{b.Complete}:{b.Queue.Count}" :
                          builder ? "builder" : "none";
+            key += $":{faction}:{_carriers}:{_group?.GroupId}:{_reinforcementSite?.Id.Value}:{_cost}";
             if (key != _commandKey) { _commandKey = key; RebuildButtons(sim, faction, b, builder); }
 
             _sb.Clear();
@@ -263,6 +292,7 @@ namespace AirRTS.UI
                 }
                 else
                 {
+                    if (b.StockCapacity > 0) _sb.Append($"Stok: {b.Stock}/{b.StockCapacity}\n");
                     if (b.Def.airCapacity > 0) _sb.Append($"Hava kapasitesi +{b.Def.airCapacity}\n");
                     if (b.Def.groundCapacity > 0) _sb.Append($"Kara kapasitesi +{b.Def.groundCapacity}\n");
                     if (b.Def.produces.Count > 0) _sb.Append(b.Queue.Count == 0 ? "Üretim kuyruğu boş." : $"Kuyruk: {b.Queue.Count}/{sim.Rules?.maxQueue ?? 5}");
@@ -271,6 +301,18 @@ namespace AirRTS.UI
                     if (label != null && index < b.Queue.Count)
                         label.text = $"İptal: {b.Queue[index].Unit.displayName}" + (index == 0 ? $"  %{b.Queue[0].Progress * 100f:0}" : "");
             }
+            else if (_carriers)
+            {
+                foreach (var u in _selection.SelectedUnits)
+                {
+                    if (u.Def.cargoCapacity <= 0) continue;
+                    string status = u.Route == null ? "yok" : u.Route.Paused ? SelectionController.Translate(u.Route.Reason) : "etkin";
+                    _sb.Append($"Yük: {u.Cargo}/{u.Def.cargoCapacity}  Rota: {status}\n");
+                }
+            }
+            else if (_group != null && sim.ReinforcementStatus(_group) != "")
+                _sb.Append("Takviye: " + SelectionController.Translate(sim.ReinforcementStatus(_group)));
+            else if (_reinforcementSite != null) _sb.Append("Takviye: " + _reinforcementSite.Def.displayName);
             else if (builder) _sb.Append("<b>İnşaat</b>\nÜs içinde ana binanın ekipleri inşa eder.\nÜs dışında seçili inşaat aracı sahaya gider.");
             else _sb.Append("Bir yapı ya da inşaat aracı seç.\n\nYapıya tıklayınca üretim, inşaat aracını seçince inşaat düğmeleri çıkar.");
             _commandText.supportRichText = true;
@@ -294,6 +336,8 @@ namespace AirRTS.UI
                     AddButton("İnşaatı iptal et (para iade)", () => _selection.Issue(GameCommand.Cancel(faction, b.Id, -1)));
                     return;
                 }
+                if (b.StockCapacity > 0)
+                    AddButton("Mühimmat al (+100)", () => _selection.Issue(GameCommand.BuyAmmo(faction, b.Id, 100)));
                 foreach (var u in b.Def.produces)
                 {
                     var unit = u;
@@ -308,6 +352,17 @@ namespace AirRTS.UI
                 }
                 if (b.Def.socketKind == "hq") AddBuildButtons(sim);
                 return;
+            }
+            if (_carriers)
+            {
+                AddButton("Rota kur", _selection.BeginRoute);
+                AddButton("Rotayı durdur/sürdür", () => _selection.Issue(GameCommand.PauseRoute(faction, _selection.Carriers())));
+                AddButton("Rotayı sil", () => _selection.Issue(GameCommand.ClearRoute(faction, _selection.Carriers())));
+            }
+            if (_reinforcementSite != null)
+            {
+                var command = GameCommand.Reinforce(faction, _group, _reinforcementSite.Id);
+                AddButton($"Takviye: {_cost}₺", () => _selection.Issue(command));
             }
             if (builder) AddBuildButtons(sim);
         }

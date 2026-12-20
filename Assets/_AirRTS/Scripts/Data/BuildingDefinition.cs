@@ -57,6 +57,7 @@ namespace AirRTS.Data
         public TargetMask targets = TargetMask.None;
         [Tooltip("Data format version written by the game data builder.")]
         [HideInInspector] public int dataVersion;
+        [Min(0)] public int stockCapacity;
         [Tooltip("Unit types this structure can produce.")]
         public List<UnitDefinition> produces = new List<UnitDefinition>();
 

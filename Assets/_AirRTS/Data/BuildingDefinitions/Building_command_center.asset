@@ -31,6 +31,7 @@ MonoBehaviour:
   damage: 0
   cooldown: 2
   targets: 0
-  dataVersion: 2
+  dataVersion: 3
+  stockCapacity: 2000
   produces:
   - {fileID: 11400000, guid: e0b0fbca5a4cda740b4b76092cd00f08, type: 2}

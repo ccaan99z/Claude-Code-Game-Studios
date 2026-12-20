@@ -93,6 +93,7 @@ namespace AirRTS.Core
         void Finish(BuildingState b)
         {
             b.Complete = true;
+            if (b.Def.id == "command_center") b.Stock = Mathf.Min(b.StockCapacity, Rules?.startingStock ?? 600);
             b.Progress = 1f;
             RecalculateLimits(b.Faction);
             BuildingCompleted?.Invoke(b);
@@ -173,10 +174,12 @@ namespace AirRTS.Core
             return "";
         }
 
-        /// <summary>True inside the own base radius, or near an own builder unit.</summary>
+        /// <summary>True near the base, an owned control point or a friendly builder.</summary>
         public bool InBuildArea(int faction, Vector2 p)
         {
             if (InBase(faction, p)) return true;
+            foreach (var s in Sectors)
+                if (s.Owner == faction && Vector2.Distance(s.Def.point, p) <= 2 * s.Def.radius) return true;
             foreach (var u in _units)
                 if (u.Faction == faction && u.Def.canBuild && Vector2.Distance(u.Flat, p) <= Rules.builderBuildRadius) return true;
             return false;
