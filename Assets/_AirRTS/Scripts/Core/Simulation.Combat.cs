@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using AirRTS.Buildings;
 using AirRTS.Data;
@@ -50,6 +50,10 @@ namespace AirRTS.Core
         float PingDuration => Rules != null ? Rules.radarPingDuration : 6f;
 
         // ---------------------------------------------------------------- queries
+
+        // Removal callbacks run after lookup entries are gone, before the next visibility scan.
+        public bool WasVisibleOnRemoval(int viewer, UnitId id, int faction)
+            => viewer == faction || _visible[viewer].Contains(id.Value);
 
         /// <summary>True when <paramref name="viewer"/> currently sees the entity (own entities always).</summary>
         public bool IsVisible(int viewer, UnitId id)

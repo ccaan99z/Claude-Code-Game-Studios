@@ -1,10 +1,10 @@
-using AirRTS.Units;
+﻿using AirRTS.Units;
 using UnityEngine;
 
 namespace AirRTS.Buildings
 {
     /// <summary>
-    /// Shows one <see cref="BuildingState"/>: grey-box model (rising while under
+    /// Shows one <see cref="BuildingState"/>: model (rising while under
     /// construction), strategic symbol and a footprint outline when selected.
     /// Reads state only.
     /// </summary>
@@ -13,7 +13,8 @@ namespace AirRTS.Buildings
         public BuildingState State { get; private set; }
         public GameObject Model { get; private set; }
         public GameObject Symbol { get; private set; }
-        Transform _body;
+        Transform _body, _antenna;
+        Vector3 _modelScale;
         Renderer[] _bodyRenderers;
         Material _built, _site;
         LineRenderer _outline;
@@ -28,34 +29,43 @@ namespace AirRTS.Buildings
             name = $"{state.Def.id}_{(state.Faction == 0 ? "A" : "B")}{state.Id.Value}";
             transform.SetPositionAndRotation(state.Position, Quaternion.Euler(0f, state.Area.Yaw, 0f));
 
-            Model = new GameObject("Model");
-            Model.transform.SetParent(transform, false);
-            bool flat = state.Def.socketKind == "runway" || state.Def.socketKind == "helipad" || state.Def.id == "forward_airfield";
             Color team = UnitVisuals.FactionColors[state.Faction];
-            _built = UnitVisuals.Tint(baseMaterial, flat ? "Concrete" : "Building " + state.Faction, flat ? Concrete : Color.Lerp(team, Color.gray, 0.35f));
-            _site = UnitVisuals.Tint(baseMaterial, "Site", SiteColor);
             Vector2 size = state.Def.footprint;
-
-            if (state.Def.socketKind == "runway")
+            Model = BuildingVisuals.CreateModel(state, transform);
+            if (Model != null)
             {
-                // Runway strip on the left, taxiway on the right of the footprint.
-                Part(Model.transform, "Strip", new Vector3(-size.x * 0.5f + 22f, 0.3f, 0f), new Vector3(45f, 0.6f, size.y - 20f), _built);
-                Part(Model.transform, "Taxiway", new Vector3(size.x * 0.5f - 12f, 0.25f, 0f), new Vector3(20f, 0.5f, size.y - 120f), _built);
-                _body = Model.transform;
+                _modelScale = Model.transform.localScale;
+                if (state.Def.id == "radar_station") _antenna = Model.transform.Find("Antenna");
             }
             else
             {
-                _body = Part(Model.transform, "Body", new Vector3(0f, state.Def.height * 0.5f, 0f),
-                             new Vector3(size.x, state.Def.height, size.y), _built).transform;
-                if (!flat)
+                Model = new GameObject("Model");
+                Model.transform.SetParent(transform, false);
+                bool flat = state.Def.socketKind == "runway" || state.Def.socketKind == "helipad" || state.Def.id == "forward_airfield";
+                _built = UnitVisuals.Tint(baseMaterial, flat ? "Concrete" : "Building " + state.Faction, flat ? Concrete : Color.Lerp(team, Color.gray, 0.35f));
+                _site = UnitVisuals.Tint(baseMaterial, "Site", SiteColor);
+
+                if (state.Def.socketKind == "runway")
                 {
-                    // Team-coloured roof band so ownership reads from above.
-                    var band = Part(_body, "Roof", new Vector3(0f, 0.5f, 0f), new Vector3(0.6f, 0.04f, 0.6f),
-                                    UnitVisuals.Tint(baseMaterial, "Team " + state.Faction, team));
-                    band.transform.localPosition = new Vector3(0f, 0.52f, 0f);
+                    // Runway strip on the left, taxiway on the right of the footprint.
+                    Part(Model.transform, "Strip", new Vector3(-size.x * 0.5f + 22f, 0.3f, 0f), new Vector3(45f, 0.6f, size.y - 20f), _built);
+                    Part(Model.transform, "Taxiway", new Vector3(size.x * 0.5f - 12f, 0.25f, 0f), new Vector3(20f, 0.5f, size.y - 120f), _built);
+                    _body = Model.transform;
                 }
+                else
+                {
+                    _body = Part(Model.transform, "Body", new Vector3(0f, state.Def.height * 0.5f, 0f),
+                                 new Vector3(size.x, state.Def.height, size.y), _built).transform;
+                    if (!flat)
+                    {
+                        // Team-coloured roof band so ownership reads from above.
+                        var band = Part(_body, "Roof", new Vector3(0f, 0.5f, 0f), new Vector3(0.6f, 0.04f, 0.6f),
+                                        UnitVisuals.Tint(baseMaterial, "Team " + state.Faction, team));
+                        band.transform.localPosition = new Vector3(0f, 0.52f, 0f);
+                    }
+                }
+                _bodyRenderers = System.Array.FindAll(Model.GetComponentsInChildren<Renderer>(), r => r.name != "Roof");
             }
-            _bodyRenderers = System.Array.FindAll(Model.GetComponentsInChildren<Renderer>(), r => r.name != "Roof");
 
             Symbol = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Destroy(Symbol.GetComponent<Collider>());
@@ -117,7 +127,14 @@ namespace AirRTS.Buildings
         public void Sync(bool strategic)
         {
             var s = State;
-            if (s.Complete != _shownComplete)
+            if (_bodyRenderers == null)
+            {
+                var scale = _modelScale;
+                if (!s.Complete) scale.y *= Mathf.Lerp(0.08f, 1f, s.Progress);
+                Model.transform.localScale = scale;
+                if (_antenna && s.Complete) _antenna.Rotate(Vector3.up, 60f * Time.deltaTime, Space.Self);
+            }
+            else if (s.Complete != _shownComplete)
             {
                 _shownComplete = s.Complete;
                 foreach (var r in _bodyRenderers) r.sharedMaterial = s.Complete ? _built : _site;

@@ -232,6 +232,9 @@ namespace AirRTS.InputControl
             if (TryGroundPoint(screen, out Vector3 p)) Issue(GameCommand.Move(ControlledFaction, _selected, p));
         }
 
+        /// <summary>Raised after every command issued through the controller (audio feedback).</summary>
+        public event System.Action<CommandResult> CommandIssued;
+
         /// <summary>Sends a command and remembers its outcome for the HUD.</summary>
         public CommandResult Issue(GameCommand cmd)
         {
@@ -240,6 +243,7 @@ namespace AirRTS.InputControl
             var r = _session.Sim.Execute(cmd);
             if (unitOrder) LastMessage = r.Rejected > 0 ? $"{r.Accepted} birim emri aldı, {r.Rejected} reddedildi: {Translate(r.Reason)}" : "";
             else LastMessage = r.Ok ? "" : "Olmadı: " + Translate(r.Reason);
+            CommandIssued?.Invoke(r);
             return r;
         }
 

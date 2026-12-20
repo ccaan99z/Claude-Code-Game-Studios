@@ -1,5 +1,7 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.IO;
+using AirRTS.Audio;
+using AirRTS.Buildings;
 using AirRTS.CameraSystem;
 using AirRTS.Core;
 using AirRTS.InputControl;
@@ -117,7 +119,38 @@ namespace AirRTS.EditorTools
             var selection = gameGo.AddComponent<SelectionController>();
             selection.Configure(session, cam);
             gameGo.AddComponent<BuildPlacementController>().Configure(session, selection, symbolMat);
-            gameGo.AddComponent<GameHud>().Configure(session, selection);
+            var hud = gameGo.AddComponent<GameHud>();
+            hud.Configure(session, selection);
+            var cards = new List<Sprite>();
+            void AddCard(string id)
+            {
+                var sprite = AssetDatabase.LoadAssetAtPath<Sprite>($"Assets/Art/Codex/UI/Icons/Cards/{id}.png");
+                if (sprite) cards.Add(sprite);
+            }
+            foreach (var unit in catalog.units) AddCard(unit.id);
+            var buildings = new List<PrefabBuildingVisualProvider.Entry>();
+            foreach (var def in GameDataBuilder.Buildings.buildings)
+            {
+                AddCard(def.id);
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Art/Codex/Buildings/{def.id}.prefab");
+                if (prefab) buildings.Add(new PrefabBuildingVisualProvider.Entry { buildingId = def.id, prefab = prefab });
+            }
+            gameGo.AddComponent<PrefabBuildingVisualProvider>().Configure(buildings);
+            hud.ConfigureCards(cards);
+
+            AudioClip Clip(string id) => AssetDatabase.LoadAssetAtPath<AudioClip>($"Assets/Audio/Codex/{id}.wav");
+            new GameObject("GameAudio").AddComponent<GameAudio>().Configure(session, selection, hud, new GameAudio.Clips
+            {
+                fire_cannon = Clip("fire_cannon"),
+                fire_mg = Clip("fire_mg"),
+                fire_aa = Clip("fire_aa"),
+                missile_launch = Clip("missile_launch"),
+                explosion_small = Clip("explosion_small"),
+                explosion_large = Clip("explosion_large"),
+                ui_click = Clip("ui_click"),
+                ui_confirm = Clip("ui_confirm"),
+                ui_error = Clip("ui_error"),
+            });
 
             BeforeSave?.Invoke(bootstrap);
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -198,9 +231,12 @@ namespace AirRTS.EditorTools
         {
             return new[]
             {
-                CreateLayer("Grass", new Color(0.33f, 0.40f, 0.22f), 0.10f, 1),
-                CreateLayer("Rock", new Color(0.42f, 0.40f, 0.37f), 0.16f, 2),
-                CreateLayer("Mud", new Color(0.36f, 0.31f, 0.24f), 0.08f, 3),
+                AssetDatabase.LoadAssetAtPath<TerrainLayer>("Assets/Art/Codex/Terrain/grass.terrainlayer")
+                    ?? CreateLayer("Grass", new Color(0.33f, 0.40f, 0.22f), 0.10f, 1),
+                AssetDatabase.LoadAssetAtPath<TerrainLayer>("Assets/Art/Codex/Terrain/rock.terrainlayer")
+                    ?? CreateLayer("Rock", new Color(0.42f, 0.40f, 0.37f), 0.16f, 2),
+                AssetDatabase.LoadAssetAtPath<TerrainLayer>("Assets/Art/Codex/Terrain/sand_mud.terrainlayer")
+                    ?? CreateLayer("Mud", new Color(0.36f, 0.31f, 0.24f), 0.08f, 3),
             };
         }
 

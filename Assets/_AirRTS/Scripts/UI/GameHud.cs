@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Text;
 using AirRTS.Buildings;
 using AirRTS.Core;
@@ -25,6 +25,18 @@ namespace AirRTS.UI
 
         BuildPlacementController _placement;
         Text _top, _bottom, _help, _message, _commandText;
+        public event System.Action ButtonPressed;
+        [SerializeField] List<Sprite> _cards = new();
+        public void ConfigureCards(IEnumerable<Sprite> cards) => _cards = new List<Sprite>(cards);
+
+        public Sprite ButtonIcon(string prefix)
+        {
+            foreach (var button in _buttons)
+                if (button && button.GetComponentInChildren<Text>().text.StartsWith(prefix))
+                    return button.transform.Find("Card")?.GetComponent<Image>().sprite;
+            return null;
+        }
+
         RectTransform _commandButtons;
         Font _font;
         string _commandKey = "";
@@ -286,7 +298,7 @@ namespace AirRTS.UI
                 {
                     var unit = u;
                     AddButton($"{unit.displayName}  {unit.price}₺  kap {unit.capacityCost}  {unit.buildTime:0}sn",
-                        () => _selection.Issue(GameCommand.Produce(faction, b.Id, unit)));
+                        () => _selection.Issue(GameCommand.Produce(faction, b.Id, unit)), unit.id);
                 }
                 for (int i = 0; i < b.Queue.Count; i++)
                 {
@@ -307,11 +319,11 @@ namespace AirRTS.UI
             {
                 if (d == null || !d.Buildable) continue;
                 var def = d;
-                AddButton($"İnşa: {def.displayName}  {def.cost}₺", () => _placement.Begin(def));
+                AddButton($"İnşa: {def.displayName}  {def.cost}₺", () => _placement.Begin(def), def.id);
             }
         }
 
-        Button AddButton(string label, UnityEngine.Events.UnityAction onClick)
+        Button AddButton(string label, UnityEngine.Events.UnityAction onClick, string cardId = null)
         {
             var go = new GameObject("Button", typeof(RectTransform));
             go.transform.SetParent(_commandButtons, false);
@@ -319,11 +331,25 @@ namespace AirRTS.UI
             img.color = new Color(0.16f, 0.22f, 0.24f, 0.95f);
             var btn = go.AddComponent<Button>();
             btn.targetGraphic = img;
+            btn.onClick.AddListener(() => ButtonPressed?.Invoke());
             btn.onClick.AddListener(onClick);
             var le = go.AddComponent<LayoutElement>();
             le.preferredHeight = 22;
             var t = Label((RectTransform)go.transform, _font, 14, TextAnchor.MiddleLeft, new Vector2(8, 0));
-            ((RectTransform)t.transform).offsetMin = new Vector2(8, 0);
+            var card = cardId == null ? null : _cards.Find(sprite => sprite && sprite.name == cardId);
+            if (card)
+            {
+                var icon = new GameObject("Card", typeof(RectTransform)).AddComponent<Image>();
+                var rect = icon.rectTransform;
+                rect.SetParent(go.transform, false);
+                rect.anchorMin = rect.anchorMax = new Vector2(0, 0.5f);
+                rect.anchoredPosition = new Vector2(14, 0);
+                rect.sizeDelta = new Vector2(20, 20);
+                icon.sprite = card;
+                icon.preserveAspect = true;
+                icon.raycastTarget = false;
+            }
+            t.rectTransform.offsetMin = new Vector2(card ? 28 : 8, 0);
             t.text = label;
             _buttons.Add(btn);
             return btn;
