@@ -1,0 +1,5 @@
+Astra evidence, batch-mode editor, indicative only
+GPU: NVIDIA GeForce RTX 4060 Laptop GPU (Direct3D12), 1600x900
+AstraDemo near: avg frame 3,19 ms (worst 185,94 ms), render+readback 3,41 ms/frame
+Sandbox normal view (6 aircraft): avg frame 0,21 ms (worst 0,65 ms), render+readback 5,35 ms/frame
+Sandbox strategic view: avg frame 0,88 ms (worst 76,77 ms), render+readback 4,05 ms/frame

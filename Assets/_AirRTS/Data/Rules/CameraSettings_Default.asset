@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a7a4b2af84e3282429462a04683c6994, type: 3}
+  m_Name: CameraSettings_Default
+  m_EditorClassIdentifier: AirRTS.Runtime::AirRTS.CameraSystem.CameraSettings
+  minHeight: 6
+  maxNormalHeight: 3000
+  strategicEnterHeight: 2800
+  strategicExitHeight: 2500
+  strategicMaxHeight: 10500
+  groundClearance: 2
+  fieldOfView: 45
+  wideFieldOfView: 54
+  useWideFieldOfView: 0
+  pitchAtMinHeight: 20
+  pitchAtStrategicEnter: 62
+  pitchAtStrategicMax: 88
+  panSpeedPerMeterHeight: 1.1
+  minPanSpeed: 12
+  edgeScrollEnabled: 1
+  edgeScrollPixels: 12
+  zoomStepFraction: 0.15
+  keyZoomFractionPerSecond: 1.2
+  zoomSmoothTime: 0.12
+  keyRotateDegreesPerSecond: 90
+  mouseRotateDegreesPerPixel: 0.25
+  toggleReturnHeight: 1200

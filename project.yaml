@@ -25,3 +25,35 @@ framework:
 # here. `/project-settings --local <key>=<value>` writes there; `/project-settings <key>=<value>`
 # edits this file. See `.claude/docs/config-resolution.md` for the full
 # precedence order.
+
+engine:
+  name: "Unity"
+  version: "6000.7.1f1"
+  language: "C#"
+  rendering: "URP"
+  physics: "PhysX"
+  path: "C:/Program Files/Unity/Hub/Editor/6000.7.1f1/Editor/Unity.exe"
+
+specialists:
+  code: "unity-specialist"
+  shader: "unity-shader-specialist"
+  ui: "unity-ui-specialist"
+  additional: ["unity-dots-specialist", "unity-addressables-specialist"]
+
+naming:
+  classes: PascalCase
+  variables: camelCase
+  constants: SCREAMING_SNAKE   # UNVERIFIED — not sourceable from
+                               # docs/engine-reference/unity/; confirm before relying on it
+  signals: PascalCase On<Event>
+  files: PascalCase
+  scenes: PascalCase
+
+commands:
+  # build and run need the game's name and a Unity project at the repo root;
+  # neither exists yet. Target is Windows 64-bit (the only installed module):
+  # build will be '"<editor>" -batchmode -quit -projectPath . -buildTarget Win64 -buildWindows64Player Builds/Win64/<Game>.exe'
+  build: "[TO BE CONFIGURED]"
+  test: '"C:/Program Files/Unity/Hub/Editor/6000.7.1f1/Editor/Unity.exe" -batchmode -runTests -projectPath . -testPlatform EditMode -testResults test-results/editmode.xml'
+  run: "[TO BE CONFIGURED]"
+  smoke: '"C:/Program Files/Unity/Hub/Editor/6000.7.1f1/Editor/Unity.exe" -batchmode -quit -projectPath . -logFile -'
