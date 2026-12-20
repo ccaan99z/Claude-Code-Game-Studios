@@ -1,0 +1,11 @@
+id,ad,sınıf,maliyet,üretim_süresi_sn,can,zırh,hız_kmh,görüş_m,radar_m,silah,menzil_m,hasar,atış_aralığı_sn,mühimmat,hava/kara hedef,notlar
+air_fighter,Avcı uçağı,uçak,900,60,120,0,576,1500,0,Hava-hava füzesi,900,45,4,6,hava,öneri — Hava önleme için kısa sorti
+air_attack_helo,Saldırı helikopteri,helikopter,650,45,160,0,216,1100,0,Hava-kara füzesi,700,30,3,16,kara ve bina,öneri — Hava savunmasız zırhlı birliklere saldırır
+air_transport_helo,Nakliye helikopteri,helikopter,400,30,140,0,198,800,0,yok,0,0,,0,yok,öneri — Kara bağlantısı kopan tesislere mühimmat taşır
+air_recon,Keşif uçağı,uçak,500,35,80,0,504,2600,0,yok,0,0,,0,yok,öneri — Kuzgun geniş görüş sağlar ve avcı eskortuna ihtiyaç duyar
+ground_command,Komuta aracı,kara,300,25,120,0,64.8,900,0,yok,0,0,,0,yok,öneri — Sektör kontrol noktalarını ele geçirir
+ground_supply,İkmal kamyonu,kara,150,12,80,0,72,600,0,yok,0,0,,0,yok,öneri — Yerel depolara mühimmat taşır
+ground_builder,İnşaat aracı,kara,250,20,120,0,50.4,600,0,yok,0,0,,0,yok,öneri — Yapı inşa eder
+ground_apc,Zırhlı personel taşıyıcı,kara,250,18,140,0,72,800,0,Makineli tüfek,500,8,1,40,kara,öneri — İkmal konvoyuna yakın koruma sağlar
+ground_tank,Tank,kara,500,36,300,0,57.6,900,0,Tank topu,1000,40,4,30,kara ve bina,öneri — Uçaksavarları ve yapıları vurur
+ground_aa,Uçaksavar,kara,350,25,150,0,57.6,1200,0,Uçaksavar topu,1400,18,1,60,hava,öneri — Kara birliklerini hava saldırılarına karşı korur
