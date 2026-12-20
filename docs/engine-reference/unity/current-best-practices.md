@@ -373,3 +373,18 @@ Debug.Log($"Player {playerName} scored {score} points");
 - https://docs.unity3d.com/6000.0/Documentation/Manual/BestPracticeGuides.html
 - https://docs.unity3d.com/Packages/com.unity.entities@1.3/manual/index.html
 - https://docs.unity3d.com/Packages/com.unity.inputsystem@1.11/manual/index.html
+
+---
+
+## 6.3 → 6.7: What Changes for a New 6.7 Project
+
+*Last verified: 2026-12-19. Sources: https://docs.unity.com/en-us/engine/6000.7/manual/whats-new/unity67 and https://docs.unity.com/en-us/engine/6000.7/manual/upgrade-guides. Items marked (summary) come from a summarized part of the page.*
+
+- **Use Unity 6.7 LTS for production.** It replaces the "Use Unity 6.3 LTS" advice above for this project.
+- **URP, not Built-In.** Built-In is deprecated since 6.5. Custom passes use the render graph API (Compatibility Mode was removed in 6.4).
+- **`EntityId`, not `InstanceID`**, for object identity (6.5).
+- **Input System and Character Controller are core packages** (Character Controller verbatim; Input System summary). They match the editor version.
+- URP defaults: Ground Truth Ambient Occlusion (GTAO) is the default AO, and Tile-Only Mode supports Deferred and Deferred+. (summary) Surface Cache GI is the realtime GI path, and Static Batching is off in new URP templates.
+- 2D: the new Physics Core 2D package `com.unity.2d.physics`; entity tiles are no longer experimental.
+- UI Toolkit custom controls use `[UxmlElement]` / `[UxmlAttribute]` (the 6.6 removal of Factory/Traits).
+- (summary) CoreCLR is experimental for desktop builds. Do not rely on it.

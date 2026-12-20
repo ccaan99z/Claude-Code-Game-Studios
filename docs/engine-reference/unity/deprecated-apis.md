@@ -154,3 +154,28 @@ rootVisualElement.Q<Label>("score-label").text = "Score: 100";
 **Sources:**
 - https://docs.unity3d.com/6000.0/Documentation/Manual/deprecated-features.html
 - https://docs.unity3d.com/Packages/com.unity.inputsystem@1.11/manual/Migration.html
+
+---
+
+## 6.3 → 6.7
+
+*Last verified: 2026-12-19. Sources: https://docs.unity.com/en-us/engine/6000.7/manual/upgrade-guides (per-version guides). Full context is in `breaking-changes.md` § 6.3 → 6.7.*
+
+| Don't use | Use instead | Since |
+|-----------|-------------|-------|
+| Built-In Render Pipeline (new projects) | URP | 6.5 (deprecated) |
+| URP Compatibility Mode passes | Render graph API | 6.4 (removed) |
+| `GetInstanceID()` / `InstanceID` | `GetEntityId()` / `EntityId` (8 bytes) | 6.5 |
+| `Entities.ForEach`, `Job.WithCode`, `IAspect` | `IJobEntity`, `SystemAPI.Query`, `IJob` | 6.5 (removed) |
+| `UnityEngine.LowLevelPhysics2D` | `Unity.U2D.Physics` (`PhysicsCore2D`) | 6.5 |
+| `GameObject.rigidbody` / `.renderer` | `GetComponent<Rigidbody>()` / `GetComponent<Renderer>()` | 6.5 (removed) |
+| `DEVELOPMENT_BUILD`, `UNITY_64` | `UNITY_ENABLE_CHECKS`, `UNITY_INCLUDE_INSTRUMENTATION`, `Debug.isDebugBuild` | 6.6 |
+| Dynamic batching | GPU Resident Drawer / SRP Batcher | 6.6 (obsolete) |
+| UXML Factory/Traits | `[UxmlElement]`, `[UxmlAttribute]` | 6.6 (removed) |
+| `AudioClip.isReadyToPlay` | `AudioClip.loadState` | 6.7 (error) |
+| `PlayableExtensions.SetDelay` and Playables Delay | none (feature removed) | 6.7 |
+| `PlayerSettings.gpuSkinning` | `PlayerSettings.meshDeformation` | 6.7 |
+| Enlighten Realtime GI (URP) | Surface Cache GI | 6.7 (deprecated) |
+| `UnityEngine.Experimental.AI`, `NavMeshQuery` | `Unity.AI.Navigation.LowLevel`, `NavWorld` (summary) | 6.7 |
+
+The "GPU Resident Drawer / SRP Batcher" replacement for dynamic batching is an inference. The 6.6 guide states only that dynamic batching is obsolete.
