@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c7bad4d2d591b5498fb6c7327929b0a, type: 3}
+  m_Name: Map05
+  m_EditorClassIdentifier: AirRTS.Runtime::AirRTS.World.MapDefinition
+  dedicatedAircraftBays: 1
+  mapSizeMeters: 5000
+  tilesPerSide: 1
+  heightmapResolutionPerTile: 1025
+  maxTerrainHeight: 2500
+  alphamapResolutionPerTile: 1024
+  waterLevel: 85.25
+  seed: 1337
+  baseGroundHeight: 45
+  hillAmplitude: 260
+  hillFrequency: 3
+  hillOctaves: 5
+  hillPersistence: 0.5
+  ridgeBlend: 0.35
+  riverWidth: 780
+  riverBankWidth: 20
+  riverBedHeight: 18
+  riverMeanderAmplitude: 0
+  riverMeanderWavelength: 2600
+  fordAlongOffsets:
+  - 0
+  fordWidth: 140
+  fordClearance: 3
+  startAreaA: {x: 1400, y: 1450}
+  startAreaRadius: 450
+  startAreaBlend: 350
+  startAreaHeight: 90

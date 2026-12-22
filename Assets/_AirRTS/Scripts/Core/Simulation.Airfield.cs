@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using AirRTS.Buildings;
 using AirRTS.Data;
 using AirRTS.Orders;
@@ -34,11 +34,16 @@ namespace AirRTS.Core
             else if (MainRunway(b.Faction) is BuildingState field) AddModule(_fields[field], b);
         }
 
-        static void AddModule(AirfieldLayout layout, BuildingState b)
+        void AddModule(AirfieldLayout layout, BuildingState b)
         {
             var a = b.Area;
             if (b.Def.id == "hangar")
             {
+                if (Map != null && Map.dedicatedAircraftBays)
+                {
+                    layout.Spots.Add(new ParkingSpot(layout, b, a.ToWorld(new Vector2(-a.Half.x, 0))));
+                    return;
+                }
                 for (int i = -1; i <= 1; i += 2)
                     layout.Spots.Add(new ParkingSpot(layout, b, a.ToWorld(new Vector2(-a.Half.x, i * 14))));
             }
@@ -47,11 +52,11 @@ namespace AirRTS.Core
         }
 
         // Live aircraft are the reservation ledger. Removal automatically frees all resources.
-        ParkingSpot FreeSpot(BuildingState field)
+        ParkingSpot FreeSpot(BuildingState field, BuildingState owner = null)
         {
             if (field == null || !_fields.TryGetValue(field, out var layout)) return null;
             foreach (var spot in layout.Spots)
-                if (!_units.Exists(u => u.Spot == spot)) return spot;
+                if ((owner == null || spot.Owner == owner) && !_units.Exists(u => u.Spot == spot)) return spot;
             return null;
         }
 

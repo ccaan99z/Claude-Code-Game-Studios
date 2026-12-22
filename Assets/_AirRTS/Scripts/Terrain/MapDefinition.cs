@@ -11,6 +11,9 @@ namespace AirRTS.World
     [CreateAssetMenu(menuName = "AirRTS/Map Definition", fileName = "MapDefinition")]
     public sealed class MapDefinition : ScriptableObject
     {
+        [Tooltip("Aircraft production uses a single bay at the ordering hangar or helipad.")]
+        public bool dedicatedAircraftBays;
+
         [Header("Size and tiling")]
         [Tooltip("Edge length of the square map in metres (world units).")]
         public float mapSizeMeters = 8000f;

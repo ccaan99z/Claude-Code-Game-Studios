@@ -306,9 +306,11 @@ namespace AirRTS.Core
                 item.Remaining -= dt;
                 if (item.Remaining > 0f) continue;
                 ParkingSpot spot = null;
-                if (item.Unit.movementKind == MovementKind.FixedWing)
+                bool dedicated = Map != null && Map.dedicatedAircraftBays;
+                bool pad = dedicated && b.Def.id == "helipad" && item.Unit.movementKind == MovementKind.Helicopter;
+                if (pad || item.Unit.movementKind == MovementKind.FixedWing)
                 {
-                    spot = FreeSpot(MainRunway(b.Faction));
+                    spot = pad ? FreeSpot(b) : FreeSpot(MainRunway(b.Faction), dedicated && b.Def.id == "hangar" ? b : null);
                     if (spot == null) { item.Remaining = 0; item.Reason = "no parking"; continue; }
                 }
                 b.Queue.RemoveAt(0);
